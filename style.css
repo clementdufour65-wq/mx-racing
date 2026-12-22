@@ -1,4 +1,3 @@
-
 * {
     margin: 0;
     padding: 0;
@@ -6,7 +5,6 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
-    touch-action: none;
 }
 
 html, body {
@@ -22,7 +20,6 @@ html, body {
     position: fixed;
     inset: 0;
     width: 100%;
-    height: 100%;
     height: 100dvh;
     overflow: hidden;
     background: #82c9ed;
@@ -45,7 +42,7 @@ canvas {
     gap: 9px;
     background: linear-gradient(145deg, #101010f5, #292929f5);
     text-align: center;
-    padding: 12px;
+    padding: 15px;
     overflow-y: auto;
 }
 
@@ -72,7 +69,7 @@ canvas {
     letter-spacing: 4px;
     color: #ddd;
     margin-bottom: 12px;
-    font-size: clamp(10px, 2vh, 14px);
+    font-size: 13px;
 }
 
 button {
@@ -92,21 +89,235 @@ button:active {
     background: white;
 }
 
-.screen label {
-    font-size: 11px;
-    font-weight: bold;
+/* MENU ET CHOIX DU CIRCUIT */
+
+.track-selector {
+    width: min(360px, 90%);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 4px 0 8px;
+    text-align: left;
+}
+
+.track-selector label {
     color: #b6ff00;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 2px;
+}
+
+.track-selector select {
+    width: 100%;
+    height: 40px;
+    padding: 7px 10px;
+    background: #292929;
+    color: white;
+    border: 1px solid #b6ff00;
+    border-radius: 3px;
+    font-weight: bold;
+    font-size: 13px;
+}
+
+#track-description {
+    min-height: 16px;
+    color: #ccc;
+    font-size: 11px;
+    text-align: center;
+}
+
+/* GARAGE */
+
+#garage-screen {
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 12px 20px;
+    background:
+        radial-gradient(circle at 20% 20%, #303b19 0, transparent 35%),
+        linear-gradient(145deg, #101010, #202020);
+}
+
+.garage-header h2 {
+    font-size: clamp(24px, 5vh, 38px);
+    color: #b6ff00;
+    font-style: italic;
+    letter-spacing: 2px;
+}
+
+.garage-header p {
+    color: #aaa;
+    font-size: 11px;
+    letter-spacing: 3px;
     margin-top: 3px;
 }
 
-.screen select {
-    width: 200px;
-    padding: 8px;
-    background: #222;
+.garage-layout {
+    width: min(1150px, 100%);
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
+    gap: 14px;
+    min-height: 0;
+    flex: 1;
+}
+
+.preview-panel,
+.custom-panel {
+    background: #171717;
+    border: 1px solid #444;
+    border-top: 3px solid #b6ff00;
+    border-radius: 8px;
+    padding: 12px;
+    min-height: 0;
+}
+
+.preview-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+
+.preview-title {
+    color: #b6ff00;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+}
+
+#garage-preview {
+    width: 100%;
+    height: auto;
+    max-height: 340px;
+    object-fit: contain;
+    border-radius: 5px;
+    background: linear-gradient(#85b9d1 0%, #c4d2c8 65%, #805a3b 66%, #4b3426 100%);
+}
+
+#garage-summary {
+    color: #b6ff00;
+    font-weight: 900;
+    font-size: 13px;
+    letter-spacing: 1px;
+    margin-top: 10px;
+}
+
+.custom-panel {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: left;
+}
+
+.custom-section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+    align-items: center;
+}
+
+.custom-section h3 {
+    grid-column: 1 / -1;
+    color: #b6ff00;
+    font-size: 13px;
+    border-bottom: 1px solid #444;
+    padding-bottom: 6px;
+    margin-bottom: 2px;
+}
+
+.custom-section label {
+    color: #bbb;
+    font-size: 10px;
+    font-weight: 900;
+}
+
+.custom-section select,
+.custom-section input[type="color"] {
+    width: 100%;
+    min-width: 0;
+    height: 32px;
+    padding: 5px 8px;
+    background: #292929;
     color: white;
-    border: 1px solid #b6ff00;
+    border: 1px solid #666;
+    border-radius: 3px;
+    font-size: 12px;
     font-weight: bold;
 }
+
+.custom-section input[type="color"] {
+    padding: 2px;
+    cursor: pointer;
+}
+
+.check-option {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    background: #252525;
+    padding: 9px;
+    border: 1px solid #555;
+    border-radius: 4px;
+    color: #b6ff00 !important;
+}
+
+.check-option input {
+    width: 18px;
+    height: 18px;
+    accent-color: #b6ff00;
+}
+
+.garage-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: auto;
+}
+
+.garage-actions button {
+    width: 100%;
+    padding: 10px;
+    font-size: 12px;
+}
+
+.secondary-button {
+    background: #292929;
+    color: white;
+    border-color: #777;
+}
+
+/* CHAMPIONNAT ET RÉSULTATS */
+
+#championship-info,
+#result-content {
+    line-height: 1.6;
+    font-weight: bold;
+    max-width: 650px;
+    width: 100%;
+    font-size: 13px;
+}
+
+#championship-info {
+    max-height: 45vh;
+    overflow-y: auto;
+    padding: 8px;
+    background: #171717;
+    border: 1px solid #444;
+}
+
+#result-content {
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+#result-content h3 {
+    color: #b6ff00;
+    margin: 10px 0 5px;
+}
+
+/* HUD */
 
 #hud {
     position: absolute;
@@ -123,9 +334,11 @@ button:active {
     padding: 7px 10px;
     background: #111d;
     border-left: 4px solid #b6ff00;
-    font-size: clamp(9px, 1.8vh, 12px);
+    font-size: 12px;
     font-weight: bold;
 }
+
+/* COMMANDES TACTILES */
 
 #controls {
     position: absolute;
@@ -156,7 +369,7 @@ button:active {
     background: #111d;
     color: white;
     border: 2px solid white;
-    font-size: clamp(11px, 2vh, 14px);
+    font-size: 13px;
     touch-action: none;
 }
 
@@ -179,13 +392,7 @@ button:active {
     pointer-events: none;
 }
 
-#championship-info,
-#result-content {
-    line-height: 1.6;
-    font-weight: bold;
-    max-width: 500px;
-    font-size: clamp(11px, 2vh, 15px);
-}
+/* ÉCRAN PAYSAGE */
 
 @media (orientation: landscape) {
     .screen {
@@ -199,14 +406,74 @@ button:active {
     .screen h2 {
         font-size: 6vh;
     }
+}
 
-    .screen button {
-        padding: 8px 20px;
-        min-width: 160px;
+/* TÉLÉPHONE */
+
+@media (max-width: 700px) {
+    #garage-screen {
+        justify-content: flex-start;
+        padding: 7px;
     }
 
-    #controls button {
-        height: 12vh;
+    .garage-header h2 {
+        font-size: 23px;
+    }
+
+    .garage-header p {
+        font-size: 9px;
+    }
+
+    .garage-layout {
+        grid-template-columns: 0.9fr 1.1fr;
+        gap: 7px;
+    }
+
+    .preview-panel,
+    .custom-panel {
+        padding: 7px;
+    }
+
+    .custom-section {
+        grid-template-columns: 1fr;
+        gap: 3px;
+    }
+
+    .custom-section h3 {
+        margin-top: 5px;
+    }
+
+    .custom-section select,
+    .custom-section input[type="color"] {
+        height: 28px;
+        margin-bottom: 3px;
+    }
+
+    .custom-section label {
+        font-size: 9px;
+    }
+
+    .garage-actions button {
+        min-width: 0;
+        padding: 8px 4px;
+        font-size: 10px;
+    }
+
+    #garage-summary {
+        font-size: 10px;
+    }
+
+    .track-selector {
+        width: min(330px, 90%);
+    }
+
+    .track-selector select {
+        height: 34px;
+    }
+
+    #championship-info,
+    #result-content {
+        font-size: 11px;
     }
 }
 
@@ -216,7 +483,7 @@ button:active {
         position: absolute;
         inset: 0;
         z-index: 20;
-        display: none;
+        display: flex;
         align-items: center;
         justify-content: center;
         text-align: center;

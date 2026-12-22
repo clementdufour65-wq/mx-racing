@@ -1,18 +1,12 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="theme-color" content="#101010">
-
-    <title>MX RACING 3.0</title>
+    <title>MX RACING</title>
 
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
@@ -21,88 +15,179 @@
 </head>
 
 <body>
-    <div id="game-container">
-        <canvas id="game"></canvas>
+<div id="game-container">
+    <canvas id="game"></canvas>
 
-        <div id="main-menu" class="screen">
-            <h1>MX RACING</h1>
-            <p class="subtitle">MOTOCROSS CHAMPIONSHIP</p>
-            <button id="play-button">JOUER</button>
-            <button id="garage-button">GARAGE</button>
-            <button id="championship-button">CHAMPIONNAT</button>
+    <div id="main-menu" class="screen">
+        <h1>MX RACING</h1>
+        <p class="subtitle">MOTOCROSS CHAMPIONSHIP</p>
+
+        <div class="track-selector">
+            <label for="track-select">CHOISIR TON CIRCUIT</label>
+            <select id="track-select"></select>
+            <div id="track-description">Sélectionne un circuit pour commencer.</div>
         </div>
 
-        <div id="garage-screen" class="screen hidden">
-            <h2>GARAGE</h2>
-            <p>PERSONNALISE TA MOTO</p>
+        <button id="play-button">JOUER</button>
+        <button id="garage-button">GARAGE</button>
+        <button id="championship-button">CHAMPIONNAT</button>
+    </div>
 
-            <label for="bike-color">COULEUR</label>
-            <select id="bike-color">
-                <option value="#b6ff00">VERT FLUO</option>
-                <option value="#ff3030">ROUGE</option>
-                <option value="#1685ff">BLEU</option>
-                <option value="#ff8c00">ORANGE</option>
-                <option value="#eeeeee">BLANC</option>
-                <option value="#a855f7">VIOLET</option>
-            </select>
-
-            <label for="bike-number">NUMÉRO</label>
-            <select id="bike-number">
-                <option>02</option><option>07</option>
-                <option>11</option><option>13</option>
-                <option>21</option><option>27</option>
-                <option>33</option><option>99</option>
-            </select>
-
-            <label for="bike-model">MOTO</label>
-            <select id="bike-model">
-                <option value="450">450 CROSS</option>
-                <option value="250">250 CROSS</option>
-                <option value="125">125 CROSS</option>
-            </select>
-
-            <button id="save-garage">VALIDER</button>
-            <button class="back-button">RETOUR</button>
+    <div id="garage-screen" class="screen hidden">
+        <div class="garage-header">
+            <h2>MX RACING GARAGE</h2>
+            <p>CONSTRUIS TA MACHINE DE COURSE</p>
         </div>
 
-        <div id="championship-screen" class="screen hidden">
-            <h2>CHAMPIONNAT</h2>
-            <p>MX RACING SERIES</p>
-            <div id="championship-info"></div>
-            <button id="start-championship">COMMENCER</button>
-            <button class="back-button">RETOUR</button>
-        </div>
+        <div class="garage-layout">
+            <section class="preview-panel">
+                <div class="preview-title">APERÇU DU PILOTE</div>
+                <canvas id="garage-preview" width="650" height="360"></canvas>
+                <div id="garage-summary">YAMAHA · 450 CROSS · N°02</div>
+            </section>
 
-        <div id="hud">
-            <div class="hud-item">TEMPS <span id="timer">0.00</span></div>
-            <div class="hud-item">VITESSE <span id="speed">0</span> KM/H</div>
-            <div class="hud-item">POSITION <span id="position">1/4</span></div>
-            <div class="hud-item">TOUR <span id="lap">1/1</span></div>
-        </div>
+            <section class="custom-panel">
+                <div class="custom-section">
+                    <h3>01 / MA MOTO</h3>
 
-        <div id="race-message"></div>
+                    <label for="bike-brand">MARQUE</label>
+                    <select id="bike-brand">
+                        <option value="HONDA">HONDA CRF</option>
+                        <option value="YAMAHA" selected>YAMAHA YZ</option>
+                        <option value="KTM">KTM SX-F</option>
+                        <option value="KAWASAKI">KAWASAKI KX</option>
+                        <option value="GASGAS">GASGAS MC</option>
+                    </select>
 
-        <div id="controls">
-            <div class="control-side">
-                <button id="lean-left">◀</button>
-                <button id="lean-right">▶</button>
-            </div>
+                    <label for="bike-model">CYLINDRÉE</label>
+                    <select id="bike-model">
+                        <option value="125">125 CROSS</option>
+                        <option value="250">250 CROSS</option>
+                        <option value="450" selected>450 CROSS</option>
+                    </select>
 
-            <div class="control-side">
-                <button id="brake">FREIN</button>
-                <button id="jump">SAUT</button>
-                <button id="accelerate">GAZ</button>
-            </div>
-        </div>
+                    <label for="bike-color">COULEUR PERSONNALISÉE</label>
+                    <input type="color" id="bike-color" value="#0875df">
 
-        <div id="result-screen" class="screen hidden">
-            <h2 id="result-title">COURSE TERMINÉE</h2>
-            <div id="result-content"></div>
-            <button id="next-race">CONTINUER</button>
-            <button id="menu-button">MENU PRINCIPAL</button>
+                    <label for="bike-number">NUMÉRO DE COURSE</label>
+                    <select id="bike-number">
+                        <option>02</option>
+                        <option>07</option>
+                        <option>11</option>
+                        <option>13</option>
+                        <option>21</option>
+                        <option>27</option>
+                        <option>33</option>
+                        <option>47</option>
+                        <option>69</option>
+                        <option>99</option>
+                    </select>
+                </div>
+
+                <div class="custom-section">
+                    <h3>02 / ÉQUIPEMENT PILOTE</h3>
+
+                    <label for="helmet">CASQUE</label>
+                    <select id="helmet">
+                        <option value="NOIR">NOIR</option>
+                        <option value="BLANC">BLANC</option>
+                        <option value="ROUGE">ROUGE</option>
+                        <option value="BLEU">BLEU</option>
+                        <option value="VERT">VERT FLUO</option>
+                        <option value="ORANGE">ORANGE</option>
+                    </select>
+
+                    <label for="goggles">LUNETTES</label>
+                    <select id="goggles">
+                        <option value="NOIR">NOIR</option>
+                        <option value="BLANC">BLANC</option>
+                        <option value="ROUGE">ROUGE</option>
+                        <option value="BLEU">BLEU</option>
+                        <option value="VERT">VERT FLUO</option>
+                        <option value="ORANGE">ORANGE</option>
+                    </select>
+
+                    <label for="gloves">GANTS</label>
+                    <select id="gloves">
+                        <option value="NOIR">NOIR</option>
+                        <option value="BLANC">BLANC</option>
+                        <option value="ROUGE">ROUGE</option>
+                        <option value="BLEU">BLEU</option>
+                        <option value="VERT">VERT FLUO</option>
+                        <option value="ORANGE">ORANGE</option>
+                    </select>
+
+                    <label for="suit">COMBINAISON</label>
+                    <select id="suit">
+                        <option value="NOIR">NOIR</option>
+                        <option value="BLANC">BLANC</option>
+                        <option value="ROUGE">ROUGE</option>
+                        <option value="BLEU">BLEU</option>
+                        <option value="VERT">VERT FLUO</option>
+                        <option value="ORANGE">ORANGE</option>
+                    </select>
+
+                    <label for="boots">BOTTES</label>
+                    <select id="boots">
+                        <option value="NOIR">NOIR</option>
+                        <option value="BLANC">BLANC</option>
+                        <option value="ROUGE">ROUGE</option>
+                        <option value="BLEU">BLEU</option>
+                        <option value="VERT">VERT FLUO</option>
+                        <option value="ORANGE">ORANGE</option>
+                    </select>
+
+                    <label class="check-option">
+                        <input type="checkbox" id="leatt-brace" checked>
+                        <span>LEATT BRACE / PROTECTION CERVICALE</span>
+                    </label>
+                </div>
+
+                <div class="garage-actions">
+                    <button id="save-garage">VALIDER MA CONFIGURATION</button>
+                    <button class="back-button secondary-button">RETOUR AU MENU</button>
+                </div>
+            </section>
         </div>
     </div>
 
-    <script src="game.js"></script>
+    <div id="championship-screen" class="screen hidden">
+        <h2>CHAMPIONNAT</h2>
+        <p>MX RACING SERIES · 10 ÉPREUVES</p>
+        <div id="championship-info"></div>
+        <button id="start-championship">COMMENCER</button>
+        <button class="back-button">RETOUR</button>
+    </div>
+
+    <div id="hud">
+        <div class="hud-item">TEMPS <span id="timer">0.00</span></div>
+        <div class="hud-item">VITESSE <span id="speed">0</span> KM/H</div>
+        <div class="hud-item">POSITION <span id="position">1/4</span></div>
+        <div class="hud-item">CIRCUIT <span id="lap">1/10</span></div>
+    </div>
+
+    <div id="race-message"></div>
+
+    <div id="controls">
+        <div class="control-side">
+            <button id="lean-left">◀</button>
+            <button id="lean-right">▶</button>
+        </div>
+        <div class="control-side">
+            <button id="brake">FREIN</button>
+            <button id="jump">SAUT</button>
+            <button id="accelerate">GAZ</button>
+        </div>
+    </div>
+
+    <div id="result-screen" class="screen hidden">
+        <h2 id="result-title">COURSE TERMINÉE</h2>
+        <div id="result-content"></div>
+        <button id="next-race">CONTINUER</button>
+        <button id="menu-button">MENU PRINCIPAL</button>
+    </div>
+</div>
+
+<script src="game.js"></script>
 </body>
 </html>
