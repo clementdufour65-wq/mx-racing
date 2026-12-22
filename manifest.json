@@ -1,0 +1,19 @@
+{
+  "name": "MX RACING",
+  "short_name": "MX RACING",
+  "description": "Motocross Championship",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#101010",
+  "theme_color": "#B6FF00",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

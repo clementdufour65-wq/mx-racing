@@ -1,0 +1,229 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #101010;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+#game-container {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: #82c9ed;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.screen {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    background: linear-gradient(145deg, #101010f5, #292929f5);
+    text-align: center;
+    padding: 12px;
+    overflow-y: auto;
+}
+
+.hidden {
+    display: none !important;
+}
+
+.screen h1 {
+    font-size: clamp(38px, 10vh, 85px);
+    font-weight: 1000;
+    font-style: italic;
+    color: #b6ff00;
+    letter-spacing: 5px;
+    text-shadow: 5px 5px #000;
+}
+
+.screen h2 {
+    color: #b6ff00;
+    font-size: clamp(25px, 6vh, 42px);
+    font-style: italic;
+}
+
+.subtitle {
+    letter-spacing: 4px;
+    color: #ddd;
+    margin-bottom: 12px;
+    font-size: clamp(10px, 2vh, 14px);
+}
+
+button {
+    border: 2px solid white;
+    background: #b6ff00;
+    color: #111;
+    padding: 10px 24px;
+    min-width: 150px;
+    font-size: 15px;
+    font-weight: 900;
+    font-style: italic;
+    cursor: pointer;
+}
+
+button:active {
+    transform: scale(0.96);
+    background: white;
+}
+
+.screen label {
+    font-size: 11px;
+    font-weight: bold;
+    color: #b6ff00;
+    margin-top: 3px;
+}
+
+.screen select {
+    width: 200px;
+    padding: 8px;
+    background: #222;
+    color: white;
+    border: 1px solid #b6ff00;
+    font-weight: bold;
+}
+
+#hud {
+    position: absolute;
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    z-index: 3;
+    pointer-events: none;
+}
+
+.hud-item {
+    padding: 7px 10px;
+    background: #111d;
+    border-left: 4px solid #b6ff00;
+    font-size: clamp(9px, 1.8vh, 12px);
+    font-weight: bold;
+}
+
+#controls {
+    position: absolute;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 0;
+    width: 100%;
+    padding: 0 max(12px, env(safe-area-inset-left));
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    z-index: 4;
+    pointer-events: none;
+}
+
+.control-side {
+    display: flex;
+    gap: 8px;
+    align-items: end;
+    pointer-events: auto;
+}
+
+#controls button {
+    min-width: 0;
+    width: clamp(58px, 10vw, 90px);
+    height: clamp(48px, 13vh, 72px);
+    padding: 5px;
+    border-radius: 12px;
+    background: #111d;
+    color: white;
+    border: 2px solid white;
+    font-size: clamp(11px, 2vh, 14px);
+    touch-action: none;
+}
+
+#controls button:active {
+    background: #b6ff00;
+    color: black;
+}
+
+#race-message {
+    position: absolute;
+    top: 35%;
+    width: 100%;
+    text-align: center;
+    font-size: clamp(35px, 9vh, 75px);
+    font-weight: 1000;
+    font-style: italic;
+    color: #b6ff00;
+    text-shadow: 4px 4px black;
+    z-index: 5;
+    pointer-events: none;
+}
+
+#championship-info,
+#result-content {
+    line-height: 1.6;
+    font-weight: bold;
+    max-width: 500px;
+    font-size: clamp(11px, 2vh, 15px);
+}
+
+@media (orientation: landscape) {
+    .screen {
+        gap: 5px;
+    }
+
+    .screen h1 {
+        font-size: 12vh;
+    }
+
+    .screen h2 {
+        font-size: 6vh;
+    }
+
+    .screen button {
+        padding: 8px 20px;
+        min-width: 160px;
+    }
+
+    #controls button {
+        height: 12vh;
+    }
+}
+
+@media (orientation: portrait) {
+    #game-container::after {
+        content: "TOURNE TON TÉLÉPHONE EN MODE PAYSAGE";
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 25px;
+        background: #101010;
+        color: #b6ff00;
+        font-size: 22px;
+        font-weight: 900;
+    }
+}

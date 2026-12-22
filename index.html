@@ -1,0 +1,108 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="theme-color" content="#101010">
+
+    <title>MX RACING 3.0</title>
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" href="icon.png">
+    <link rel="apple-touch-icon" href="icon.png">
+</head>
+
+<body>
+    <div id="game-container">
+        <canvas id="game"></canvas>
+
+        <div id="main-menu" class="screen">
+            <h1>MX RACING</h1>
+            <p class="subtitle">MOTOCROSS CHAMPIONSHIP</p>
+            <button id="play-button">JOUER</button>
+            <button id="garage-button">GARAGE</button>
+            <button id="championship-button">CHAMPIONNAT</button>
+        </div>
+
+        <div id="garage-screen" class="screen hidden">
+            <h2>GARAGE</h2>
+            <p>PERSONNALISE TA MOTO</p>
+
+            <label for="bike-color">COULEUR</label>
+            <select id="bike-color">
+                <option value="#b6ff00">VERT FLUO</option>
+                <option value="#ff3030">ROUGE</option>
+                <option value="#1685ff">BLEU</option>
+                <option value="#ff8c00">ORANGE</option>
+                <option value="#eeeeee">BLANC</option>
+                <option value="#a855f7">VIOLET</option>
+            </select>
+
+            <label for="bike-number">NUMÉRO</label>
+            <select id="bike-number">
+                <option>02</option><option>07</option>
+                <option>11</option><option>13</option>
+                <option>21</option><option>27</option>
+                <option>33</option><option>99</option>
+            </select>
+
+            <label for="bike-model">MOTO</label>
+            <select id="bike-model">
+                <option value="450">450 CROSS</option>
+                <option value="250">250 CROSS</option>
+                <option value="125">125 CROSS</option>
+            </select>
+
+            <button id="save-garage">VALIDER</button>
+            <button class="back-button">RETOUR</button>
+        </div>
+
+        <div id="championship-screen" class="screen hidden">
+            <h2>CHAMPIONNAT</h2>
+            <p>MX RACING SERIES</p>
+            <div id="championship-info"></div>
+            <button id="start-championship">COMMENCER</button>
+            <button class="back-button">RETOUR</button>
+        </div>
+
+        <div id="hud">
+            <div class="hud-item">TEMPS <span id="timer">0.00</span></div>
+            <div class="hud-item">VITESSE <span id="speed">0</span> KM/H</div>
+            <div class="hud-item">POSITION <span id="position">1/4</span></div>
+            <div class="hud-item">TOUR <span id="lap">1/1</span></div>
+        </div>
+
+        <div id="race-message"></div>
+
+        <div id="controls">
+            <div class="control-side">
+                <button id="lean-left">◀</button>
+                <button id="lean-right">▶</button>
+            </div>
+
+            <div class="control-side">
+                <button id="brake">FREIN</button>
+                <button id="jump">SAUT</button>
+                <button id="accelerate">GAZ</button>
+            </div>
+        </div>
+
+        <div id="result-screen" class="screen hidden">
+            <h2 id="result-title">COURSE TERMINÉE</h2>
+            <div id="result-content"></div>
+            <button id="next-race">CONTINUER</button>
+            <button id="menu-button">MENU PRINCIPAL</button>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
