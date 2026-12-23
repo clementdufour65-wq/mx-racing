@@ -1,8 +1,8 @@
 "use strict";
 
-// ==========================================
-// MX RACING 6.0 - 10 CIRCUITS ET NOUVELLE PHYSIQUE
-// ==========================================
+// ======================================================
+// MX RACING 7.1 - BOUTIQUE MX ET KITS DECO
+// ======================================================
 
 const $ = id => document.getElementById(id);
 const canvas = $("game");
@@ -10,1758 +10,1380 @@ const ctx = canvas.getContext("2d");
 const preview = $("garage-preview");
 const pctx = preview.getContext("2d");
 
-const menu = $("main-menu");
-const garageScreen = $("garage-screen");
-const championshipScreen = $("championship-screen");
-const resultScreen = $("result-screen");
-const hud = $("hud");
-const controls = $("controls");
+let W = 0, H = 0, groundY = 0;
+let lastTime = 0, cameraX = 0;
+let running = false, raceFinished = false;
+let countdown = 0, raceTime = 0, messageTimer = 0;
+let crashCount = 0, championshipMode = false, careerMode = false;
+let championshipRace = 0, championshipPoints = 0;
+let currentTrack = null;
+let obstacles = [], opponents = [], dust = [];
+let raceStartTime = 0, startLights = 0, startGo = false;
+let jumpCooldown = 0;
+let raceAnimation = 0;
+let shopCategory = "bikes";
 
-let W = 0;
-let H = 0;
-let groundY = 0;
-let cameraX = 0;
-let lastTime = 0;
-let running = false;
-let countdown = 0;
-let raceFinished = false;
-let raceTime = 0;
-let crashCount = 0;
-let championshipMode = false;
-let championshipRace = 0;
-let championshipPoints = [0, 0, 0, 0];
-
-let soundContext = null;
-let engineOscillator = null;
-let engineGain = null;
-
-const colors = {
-    NOIR: "#171717",
-    BLANC: "#eeeeee",
-    ROUGE: "#e52424",
-    BLEU: "#0875df",
-    VERT: "#b6ff00",
-    ORANGE: "#ff7100"
+const COLORS = {
+  NOIR: "#171717",
+  BLANC: "#eeeeee",
+  VERT: "#b6ff00",
+  ROUGE: "#ed2424",
+  BLEU: "#1687ff"
 };
 
-const bikeBrands = {
-    HONDA: {
-        name: "HONDA CRF",
-        color: "#e52424",
-        secondary: "#ffffff",
-        dark: "#171717"
-    },
-    YAMAHA: {
-        name: "YAMAHA YZ",
-        color: "#0875df",
-        secondary: "#ffffff",
-        dark: "#171717"
-    },
-    KTM: {
-        name: "KTM SX-F",
-        color: "#ff7100",
-        secondary: "#171717",
-        dark: "#171717"
-    },
-    KAWASAKI: {
-        name: "KAWASAKI KX",
-        color: "#65c900",
-        secondary: "#171717",
-        dark: "#171717"
-    },
-    GASGAS: {
-        name: "GASGAS MC",
-        color: "#e52b36",
-        secondary: "#ffffff",
-        dark: "#171717"
-    }
+const brands = {
+  YAMAHA: "#1687ff",
+  HONDA: "#ed2424",
+  KTM: "#ff7200",
+  KAWASAKI: "#68d900",
+  GASGAS: "#e52c35"
 };
-
-// ==========================================
-// JOUEUR
-// ==========================================
-
-const bike = {
-    x: 120,
-    y: 0,
-    speed: 0,
-    verticalSpeed: 0,
-    angle: 0,
-    angularSpeed: 0,
-    onGround: true,
-    crashed: false,
-    crashTimer: 0,
-    invincible: 0,
-
-    brand: "YAMAHA",
-    color: "#0875df",
-    number: "02",
-    model: 450,
-
-    helmet: "NOIR",
-    goggles: "NOIR",
-    gloves: "NOIR",
-    suit: "NOIR",
-    boots: "NOIR",
-    leatt: true,
-
-    maxSpeed: 760,
-    acceleration: 430,
-    brakePower: 700
-};
-
-const input = {
-    gas: false,
-    brake: false,
-    left: false,
-    right: false,
-    jump: false
-};
-
-// ==========================================
-// LES 10 CIRCUITS
-// ==========================================
 
 const tracks = [
-    {
-        name: "ROOKIE TRACK",
-        difficulty: "DÉBUTANT",
-        description: "Un circuit idéal pour débuter avec de petites bosses.",
-        sky: "#83c9ed",
-        ground: "#9b6b3e",
-        length: 4200,
-        obstacles: [
-            [520, "TABLE", 38, 150],
-            [950, "DOUBLE", 42, 170],
-            [1450, "WHOOPS", 25, 210],
-            [2050, "TABLE", 45, 170],
-            [2700, "RAMP", 55, 150],
-            [3450, "DOUBLE", 48, 190]
-        ]
-    },
-    {
-        name: "DOUBLE TROUBLE",
-        difficulty: "FACILE",
-        description: "Des doubles rapprochés pour travailler les sauts.",
-        sky: "#e9bd7d",
-        ground: "#95613c",
-        length: 4500,
-        obstacles: [
-            [500, "DOUBLE", 55, 190],
-            [1050, "DOUBLE", 62, 200],
-            [1650, "TABLE", 60, 190],
-            [2200, "DOUBLE", 58, 210],
-            [2850, "WHOOPS", 32, 240],
-            [3550, "DOUBLE", 65, 200],
-            [4100, "RAMP", 70, 180]
-        ]
-    },
-    {
-        name: "TABLETOP PARK",
-        difficulty: "FACILE",
-        description: "Des tables longues et des réceptions larges.",
-        sky: "#9bcbe5",
-        ground: "#a77a4b",
-        length: 4700,
-        obstacles: [
-            [550, "TABLE", 65, 230],
-            [1200, "TABLE", 72, 250],
-            [1900, "RAMP", 75, 190],
-            [2550, "TABLE", 70, 240],
-            [3300, "DOUBLE", 65, 220],
-            [4050, "TABLE", 78, 260]
-        ]
-    },
-    {
-        name: "WHOOPS ARENA",
-        difficulty: "INTERMÉDIAIRE",
-        description: "Des séries de whoops qui demandent du contrôle.",
-        sky: "#d7b17c",
-        ground: "#805536",
-        length: 4800,
-        obstacles: [
-            [500, "WHOOPS", 38, 300],
-            [1150, "TABLE", 60, 180],
-            [1750, "WHOOPS", 42, 340],
-            [2450, "DOUBLE", 70, 200],
-            [3100, "WHOOPS", 45, 360],
-            [3900, "RAMP", 85, 200],
-            [4450, "WHOOPS", 35, 250]
-        ]
-    },
-    {
-        name: "TRIPLE CHALLENGE",
-        difficulty: "INTERMÉDIAIRE",
-        description: "Des triples exigeants avec de grandes réceptions.",
-        sky: "#86b7d1",
-        ground: "#8d6040",
-        length: 5000,
-        obstacles: [
-            [550, "TRIPLE", 65, 300],
-            [1250, "TABLE", 70, 210],
-            [1950, "TRIPLE", 78, 320],
-            [2750, "DOUBLE", 75, 230],
-            [3500, "TRIPLE", 82, 330],
-            [4400, "RAMP", 90, 220]
-        ]
-    },
-    {
-        name: "MOUNTAIN MX",
-        difficulty: "INTERMÉDIAIRE",
-        description: "Un tracé vallonné avec des rampes et des descentes.",
-        sky: "#8db7d0",
-        ground: "#70513b",
-        length: 5200,
-        obstacles: [
-            [500, "RAMP", 90, 220],
-            [1150, "TABLE", 70, 220],
-            [1850, "DOUBLE", 80, 240],
-            [2600, "RAMP", 105, 240],
-            [3400, "WHOOPS", 38, 300],
-            [4200, "TABLE", 85, 250],
-            [4800, "RAMP", 100, 220]
-        ]
-    },
-    {
-        name: "RHYTHM FACTORY",
-        difficulty: "DIFFICILE",
-        description: "Un enchaînement rapide de bosses et de doubles.",
-        sky: "#d6a46e",
-        ground: "#795033",
-        length: 5300,
-        obstacles: [
-            [500, "WHOOPS", 45, 260],
-            [1100, "DOUBLE", 78, 220],
-            [1700, "WHOOPS", 48, 300],
-            [2350, "TRIPLE", 82, 330],
-            [3150, "DOUBLE", 85, 230],
-            [3850, "WHOOPS", 48, 320],
-            [4650, "TRIPLE", 90, 340]
-        ]
-    },
-    {
-        name: "SKY JUMP",
-        difficulty: "DIFFICILE",
-        description: "De grandes rampes pour prendre beaucoup de hauteur.",
-        sky: "#72b5e5",
-        ground: "#8b6042",
-        length: 5500,
-        obstacles: [
-            [600, "RAMP", 110, 250],
-            [1350, "TABLE", 90, 260],
-            [2150, "RAMP", 125, 270],
-            [3000, "DOUBLE", 95, 250],
-            [3800, "RAMP", 135, 280],
-            [4750, "TABLE", 105, 280]
-        ]
-    },
-    {
-        name: "PRO CIRCUIT",
-        difficulty: "EXPERT",
-        description: "Un tracé technique avec des obstacles variés.",
-        sky: "#a4b7c5",
-        ground: "#69482f",
-        length: 5700,
-        obstacles: [
-            [450, "DOUBLE", 80, 220],
-            [1050, "WHOOPS", 48, 320],
-            [1750, "TRIPLE", 95, 340],
-            [2550, "TABLE", 90, 260],
-            [3350, "RAMP", 125, 260],
-            [4200, "WHOOPS", 52, 340],
-            [5050, "TRIPLE", 105, 360]
-        ]
-    },
-    {
-        name: "MX WORLD CHAMPIONSHIP",
-        difficulty: "LÉGENDE",
-        description: "Le circuit ultime : sauts, triples et longues séries de whoops.",
-        sky: "#829eb8",
-        ground: "#65432e",
-        length: 6200,
-        obstacles: [
-            [500, "TABLE", 85, 260],
-            [1150, "TRIPLE", 105, 360],
-            [1950, "WHOOPS", 55, 380],
-            [2800, "RAMP", 145, 300],
-            [3700, "DOUBLE", 110, 280],
-            [4550, "TRIPLE", 120, 380],
-            [5350, "WHOOPS", 58, 400],
-            [5850, "RAMP", 140, 280]
-        ]
-    }
+  {name:"ROOKIE TRACK", difficulty:"FACILE", description:"Un circuit idéal pour débuter.", length:4200, sky:"#78c9ec", ground:"#87633e", obstacles:[["TABLE",500,100],["DOUBLE",1000,130],["WHOOPS",1550,80],["RAMP",2200,140],["TABLE",3000,100],["DOUBLE",3650,130]]},
+  {name:"DOUBLE TROUBLE", difficulty:"FACILE", description:"Enchaîne les doubles bosses.", length:4500, sky:"#7bc4e5", ground:"#785337", obstacles:[["DOUBLE",450,150],["DOUBLE",850,150],["TABLE",1450,100],["DOUBLE",2050,160],["WHOOPS",2750,85],["DOUBLE",3500,160]]},
+  {name:"TABLETOP PARK", difficulty:"MOYEN", description:"Des tables et de longues réceptions.", length:4700, sky:"#87c7e9", ground:"#80603c", obstacles:[["TABLE",500,130],["TABLE",1100,150],["RAMP",1750,160],["TABLE",2450,160],["DOUBLE",3300,150],["TABLE",4000,160]]},
+  {name:"WHOOPS ARENA", difficulty:"MOYEN", description:"Garde le rythme dans les whoops.", length:4800, sky:"#91c9e5", ground:"#765336", obstacles:[["WHOOPS",450,80],["RAMP",1150,130],["WHOOPS",1800,90],["DOUBLE",2600,150],["WHOOPS",3350,90],["RAMP",4100,140]]},
+  {name:"TRIPLE CHALLENGE", difficulty:"MOYEN", description:"Des triples pour les pilotes rapides.", length:5000, sky:"#83bfe0", ground:"#795a39", obstacles:[["TRIPLE",550,170],["TABLE",1300,140],["DOUBLE",2050,160],["TRIPLE",2800,180],["WHOOPS",3700,90],["TABLE",4400,150]]},
+  {name:"MOUNTAIN MX", difficulty:"DIFFICILE", description:"Un terrain vallonné et technique.", length:5200, sky:"#8bb9d0", ground:"#69513b", obstacles:[["RAMP",450,180],["DOUBLE",1200,160],["WHOOPS",1900,100],["TRIPLE",2700,180],["TABLE",3600,170],["RAMP",4500,190]]},
+  {name:"RHYTHM FACTORY", difficulty:"DIFFICILE", description:"Enchaînements rapides et techniques.", length:5300, sky:"#78b7d4", ground:"#735438", obstacles:[["WHOOPS",500,100],["DOUBLE",1100,160],["TRIPLE",1800,180],["WHOOPS",2700,100],["DOUBLE",3500,170],["TRIPLE",4400,190]]},
+  {name:"SKY JUMP", difficulty:"DIFFICILE", description:"De grandes rampes et de gros sauts.", length:5500, sky:"#75bde6", ground:"#78583b", obstacles:[["RAMP",600,220],["TABLE",1450,180],["RAMP",2300,230],["DOUBLE",3300,170],["RAMP",4200,230],["TABLE",5000,180]]},
+  {name:"PRO CIRCUIT", difficulty:"EXPERT", description:"Un circuit complet pour les pros.", length:5700, sky:"#82b4d2", ground:"#6d5035", obstacles:[["TRIPLE",500,190],["WHOOPS",1300,100],["DOUBLE",2050,180],["RAMP",2850,210],["TABLE",3900,180],["TRIPLE",4850,200]]},
+  {name:"MX WORLD CHAMPIONSHIP", difficulty:"EXPERT", description:"Le défi ultime du championnat.", length:6200, sky:"#77b5d8", ground:"#674a32", obstacles:[["RAMP",550,220],["TRIPLE",1350,200],["WHOOPS",2300,110],["DOUBLE",3150,190],["TRIPLE",4100,210],["RAMP",5200,240]]}
 ];
 
-let currentTrack = 0;
-let opponents = [];
-let obstacles = [];
+let selectedTrack = 0;
 
-// ==========================================
-// REDIMENSIONNEMENT
-// ==========================================
+const bike = {
+  x:120, y:0, speed:0, verticalSpeed:0, angle:0, angularSpeed:0,
+  onGround:true, crashed:false, crashTimer:0, invincible:0,
+  brand:"YAMAHA", color:"#b6ff00", number:959, model:"125",
+  helmet:"NOIR", goggles:"VERT", gloves:"NOIR",
+  suit:"NOIR", boots:"NOIR", leatt:false,
+  deco:"deco-free",
+  maxSpeed:680, acceleration:470, brakePower:700
+};
+
+const input = {gas:false, brake:false, left:false, right:false, jump:false};
+
+// ======================================================
+// CATALOGUE DE LA BOUTIQUE
+// ======================================================
+
+const shopItems = [
+  // MOTOS
+  {id:"bike-YAMAHA-125",category:"bikes",name:"YAMAHA 125",description:"Moto de départ. Parfaite pour débuter.",price:0,free:true,brand:"YAMAHA",model:"125"},
+  {id:"bike-YAMAHA-250",category:"bikes",name:"YAMAHA 250",description:"Une cylindrée polyvalente.",price:1800,brand:"YAMAHA",model:"250"},
+  {id:"bike-YAMAHA-450",category:"bikes",name:"YAMAHA 450",description:"Puissance maximale.",price:3200,brand:"YAMAHA",model:"450"},
+  {id:"bike-HONDA-125",category:"bikes",name:"HONDA 125",description:"Une machine agile.",price:1500,brand:"HONDA",model:"125"},
+  {id:"bike-HONDA-250",category:"bikes",name:"HONDA 250",description:"Une moto équilibrée.",price:2200,brand:"HONDA",model:"250"},
+  {id:"bike-HONDA-450",category:"bikes",name:"HONDA 450",description:"Une grosse cylindrée.",price:3400,brand:"HONDA",model:"450"},
+  {id:"bike-KTM-125",category:"bikes",name:"KTM 125",description:"Légère et nerveuse.",price:1600,brand:"KTM",model:"125"},
+  {id:"bike-KTM-250",category:"bikes",name:"KTM 250",description:"Prête pour la compétition.",price:2400,brand:"KTM",model:"250"},
+  {id:"bike-KTM-450",category:"bikes",name:"KTM 450",description:"Une vraie machine de course.",price:3600,brand:"KTM",model:"450"},
+  {id:"bike-KAWASAKI-125",category:"bikes",name:"KAWASAKI 125",description:"Une moto vive.",price:1600,brand:"KAWASAKI",model:"125"},
+  {id:"bike-KAWASAKI-250",category:"bikes",name:"KAWASAKI 250",description:"Équilibre et vitesse.",price:2400,brand:"KAWASAKI",model:"250"},
+  {id:"bike-KAWASAKI-450",category:"bikes",name:"KAWASAKI 450",description:"Puissance et performance.",price:3600,brand:"KAWASAKI",model:"450"},
+  {id:"bike-GASGAS-125",category:"bikes",name:"GASGAS 125",description:"Une moto dynamique.",price:1600,brand:"GASGAS",model:"125"},
+  {id:"bike-GASGAS-250",category:"bikes",name:"GASGAS 250",description:"Pour les pilotes rapides.",price:2400,brand:"GASGAS",model:"250"},
+  {id:"bike-GASGAS-450",category:"bikes",name:"GASGAS 450",description:"Une cylindrée puissante.",price:3600,brand:"GASGAS",model:"450"},
+
+  // KITS DECO ORIGINAUX ET STYLES INSPIRES
+  {id:"deco-free",category:"decos",name:"MX RACING BASIC",description:"Le kit déco offert au départ.",price:0,free:true,a:"#b6ff00",b:"#171717"},
+  {id:"deco-monster",category:"decos",name:"ENERGY GREEN",description:"Style racing vert et noir inspiré des paddocks.",price:650,a:"#b6ff00",b:"#101010"},
+  {id:"deco-redbull",category:"decos",name:"RACING BLUE",description:"Style compétition bleu et rouge.",price:750,a:"#1687ff",b:"#ed2424"},
+  {id:"deco-rockstar",category:"decos",name:"ROCKSTAR BLACK",description:"Style noir et jaune agressif.",price:800,a:"#f5d000",b:"#111111"},
+  {id:"deco-fire",category:"decos",name:"FIRE EDITION",description:"Un look rouge et orange.",price:550,a:"#ff3b18",b:"#ff9b00"},
+  {id:"deco-ice",category:"decos",name:"ICE EDITION",description:"Un style blanc et bleu.",price:600,a:"#eafaff",b:"#1687ff"},
+  {id:"deco-dufour",category:"decos",name:"DUFOUR RACING",description:"Création exclusive MX RACING.",price:1000,a:"#b6ff00",b:"#1687ff"},
+  {id:"deco-gold",category:"decos",name:"GOLD ELITE",description:"Une déco noire et dorée.",price:1200,a:"#f5c542",b:"#171717"},
+  {id:"deco-purple",category:"decos",name:"PURPLE NIGHT",description:"Un kit violet et noir.",price:700,a:"#a34cff",b:"#171717"},
+
+  // TENUES COMPLETES
+  {id:"gear-free",category:"gear",name:"TENUE MX BASIC",description:"Casque, lunettes, gants, combinaison et bottes.",price:0,free:true,color:"NOIR",helmet:"NOIR"},
+  {id:"gear-green",category:"gear",name:"TENUE GREEN",description:"Une tenue complète vert et noir.",price:500,color:"VERT",helmet:"NOIR"},
+  {id:"gear-red",category:"gear",name:"TENUE RED",description:"Une tenue complète rouge et noir.",price:500,color:"ROUGE",helmet:"NOIR"},
+  {id:"gear-blue",category:"gear",name:"TENUE BLUE",description:"Une tenue complète bleue.",price:500,color:"BLEU",helmet:"BLANC"},
+  {id:"gear-white",category:"gear",name:"TENUE WHITE",description:"Une tenue complète blanche.",price:600,color:"BLANC",helmet:"BLANC"}
+];
+
+const defaultSave = {
+  races:0, wins:0, podiums:0, crashes:0,
+  bestTime:null, totalDistance:0,
+  mx:0, xp:0, level:1, careerRace:0, careerPoints:0,
+  ownedItems:["bike-YAMAHA-125","deco-free","gear-free"],
+  selectedDeco:"deco-free"
+};
+
+function loadSave() {
+  try {
+    const old = JSON.parse(localStorage.getItem("mxracing_save_v7")) || {};
+    const current = JSON.parse(localStorage.getItem("mxracing_save_v71")) || {};
+    const data = {...defaultSave,...old,...current};
+
+    // Migration des anciens crédits vers la monnaie MX.
+    if (typeof current.mx !== "number" && typeof old.credits === "number") {
+      data.mx = old.credits;
+    }
+
+    data.ownedItems = Array.isArray(data.ownedItems)
+      ? data.ownedItems
+      : [...defaultSave.ownedItems];
+
+    for (const id of defaultSave.ownedItems) {
+      if (!data.ownedItems.includes(id)) data.ownedItems.push(id);
+    }
+
+    if (!data.selectedDeco) data.selectedDeco = "deco-free";
+    return data;
+  } catch(e) {
+    return {...defaultSave,ownedItems:[...defaultSave.ownedItems]};
+  }
+}
+
+let saveData = loadSave();
+
+function saveProgress() {
+  try {
+    localStorage.setItem("mxracing_save_v71",JSON.stringify(saveData));
+  } catch(e) {
+    console.warn("Sauvegarde indisponible",e);
+  }
+}
+
+function owns(id) {
+  return saveData.ownedItems.includes(id);
+}
+
+function walletText() {
+  return `${saveData.mx} MX`;
+}
+
+function updateWallets() {
+  ["menu-wallet","garage-wallet","shop-wallet","race-wallet"].forEach(id => {
+    const el = $(id);
+    if (el) el.textContent = walletText();
+  });
+}
+
+function addMX(amount) {
+  saveData.mx += amount;
+  saveProgress();
+  updateWallets();
+}
+
+function addXP(amount) {
+  saveData.xp += amount;
+  while (saveData.xp >= saveData.level * 250) {
+    saveData.xp -= saveData.level * 250;
+    saveData.level++;
+    addMX(100);
+    showMessage("NIVEAU " + saveData.level + " !");
+  }
+  saveProgress();
+}
+
+function updateCareerScreen() {
+  $("career-info").innerHTML = `
+    <div class="data-grid">
+      <div class="data-card"><strong>${saveData.level}</strong><small>NIVEAU PILOTE</small></div>
+      <div class="data-card"><strong>${saveData.mx} MX</strong><small>PORTEFEUILLE</small></div>
+      <div class="data-card"><strong>${saveData.careerPoints}</strong><small>POINTS CARRIÈRE</small></div>
+      <div class="data-card"><strong>${saveData.careerRace}/10</strong><small>COURSES EFFECTUÉES</small></div>
+    </div>
+    EXPÉRIENCE : ${saveData.xp} / ${saveData.level * 250}
+  `;
+  $("career-rewards").textContent =
+    "Termine les courses pour gagner des MX, de l'expérience et des points.";
+}
+
+function updateStatsScreen() {
+  $("stats-content").innerHTML = `
+    <div class="data-grid">
+      <div class="data-card"><strong>${saveData.races}</strong><small>COURSES</small></div>
+      <div class="data-card"><strong>${saveData.wins}</strong><small>VICTOIRES</small></div>
+      <div class="data-card"><strong>${saveData.podiums}</strong><small>PODIUMS</small></div>
+      <div class="data-card"><strong>${saveData.crashes}</strong><small>CHUTES</small></div>
+      <div class="data-card"><strong>${saveData.mx} MX</strong><small>PORTEFEUILLE</small></div>
+      <div class="data-card"><strong>${saveData.level}</strong><small>NIVEAU</small></div>
+    </div>
+    MEILLEUR TEMPS : ${saveData.bestTime === null ? "--:--" : formatTime(saveData.bestTime)}<br>
+    DISTANCE TOTALE : ${(saveData.totalDistance / 1000).toFixed(1)} km
+  `;
+}
+
+// ======================================================
+// AFFICHAGE ET DIMENSIONS
+// ======================================================
 
 function resize() {
-    W = window.innerWidth;
-    H = window.innerHeight;
-
-    const ratio = window.devicePixelRatio || 1;
-    canvas.width = Math.round(W * ratio);
-    canvas.height = Math.round(H * ratio);
-
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    groundY = H * 0.72;
+  const dpr = Math.min(window.devicePixelRatio || 1,2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = Math.floor(W*dpr);
+  canvas.height = Math.floor(H*dpr);
+  canvas.style.width = W+"px";
+  canvas.style.height = H+"px";
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  groundY = H*.72;
 }
-
-window.addEventListener("resize", resize);
+window.addEventListener("resize",resize);
 resize();
 
-// ==========================================
-// GARAGE
-// ==========================================
-
-function readGarageChoices() {
-    bike.brand = $("bike-brand").value;
-    bike.model = Number($("bike-model").value);
-    bike.color = $("bike-color").value;
-    bike.number = $("bike-number").value;
-
-    bike.helmet = $("helmet").value;
-    bike.goggles = $("goggles").value;
-    bike.gloves = $("gloves").value;
-    bike.suit = $("suit").value;
-    bike.boots = $("boots").value;
-    bike.leatt = $("leatt-brace").checked;
-
-    if (bike.model === 125) {
-        bike.maxSpeed = 640;
-        bike.acceleration = 390;
-    } else if (bike.model === 250) {
-        bike.maxSpeed = 710;
-        bike.acceleration = 420;
-    } else {
-        bike.maxSpeed = 760;
-        bike.acceleration = 430;
-    }
-}
-
-function updateGarageSummary() {
-    readGarageChoices();
-
-    $("garage-summary").textContent =
-        `${bikeBrands[bike.brand].name} · ${bike.model} CROSS · N°${bike.number}`;
-
-    drawGaragePreview();
-}
-
-function drawGaragePreview() {
-    const w = preview.width;
-    const h = preview.height;
-
-    pctx.clearRect(0, 0, w, h);
-
-    const sky = pctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, "#83b8d1");
-    sky.addColorStop(0.65, "#d0d9d2");
-    sky.addColorStop(0.66, "#9b7049");
-    sky.addColorStop(1, "#533a29");
-
-    pctx.fillStyle = sky;
-    pctx.fillRect(0, 0, w, h);
-
-    pctx.fillStyle = "#75877b";
-    pctx.beginPath();
-    pctx.moveTo(0, 230);
-    pctx.lineTo(120, 150);
-    pctx.lineTo(230, 220);
-    pctx.lineTo(370, 140);
-    pctx.lineTo(520, 220);
-    pctx.lineTo(650, 170);
-    pctx.lineTo(650, 280);
-    pctx.lineTo(0, 280);
-    pctx.fill();
-
-    pctx.fillStyle = "#b6ff00";
-    pctx.font = "bold 18px Arial";
-    pctx.fillText("MX RACING GARAGE", 18, 30);
-
-    pctx.fillStyle = "#0005";
-    pctx.beginPath();
-    pctx.ellipse(325, 280, 190, 15, 0, 0, Math.PI * 2);
-    pctx.fill();
-
-    drawPreviewBike(325, 255);
-
-    pctx.fillStyle = "#111";
-    pctx.font = "bold 15px Arial";
-    pctx.fillText(`${bike.model} CC`, 20, 330);
-    pctx.fillText(`N° ${bike.number}`, 540, 330);
-}
-
-function drawPreviewBike(cx, cy) {
-    const c = bike.color;
-
-    function wheel(x, y) {
-        pctx.fillStyle = "#111";
-        pctx.beginPath();
-        pctx.arc(x, y, 35, 0, Math.PI * 2);
-        pctx.fill();
-
-        pctx.strokeStyle = "#aaa";
-        pctx.lineWidth = 3;
-        pctx.beginPath();
-        pctx.arc(x, y, 26, 0, Math.PI * 2);
-        pctx.stroke();
-
-        pctx.strokeStyle = "#ddd";
-        pctx.lineWidth = 1;
-
-        for (let i = 0; i < 12; i++) {
-            const a = i * Math.PI / 6;
-            pctx.beginPath();
-            pctx.moveTo(x, y);
-            pctx.lineTo(x + Math.cos(a) * 25, y + Math.sin(a) * 25);
-            pctx.stroke();
-        }
-
-        pctx.fillStyle = "#777";
-        pctx.beginPath();
-        pctx.arc(x, y, 6, 0, Math.PI * 2);
-        pctx.fill();
-    }
-
-    wheel(cx - 115, cy);
-    wheel(cx + 115, cy);
-
-    pctx.strokeStyle = "#aaa";
-    pctx.lineWidth = 9;
-    pctx.beginPath();
-    pctx.moveTo(cx - 115, cy);
-    pctx.lineTo(cx - 35, cy - 48);
-    pctx.lineTo(cx + 45, cy - 48);
-    pctx.lineTo(cx + 115, cy);
-    pctx.stroke();
-
-    pctx.fillStyle = "#555";
-    pctx.fillRect(cx - 25, cy - 52, 65, 53);
-
-    pctx.strokeStyle = "#999";
-    pctx.lineWidth = 3;
-    for (let i = 0; i < 5; i++) {
-        pctx.beginPath();
-        pctx.moveTo(cx - 18, cy - 43 + i * 8);
-        pctx.lineTo(cx + 32, cy - 43 + i * 8);
-        pctx.stroke();
-    }
-
-    pctx.strokeStyle = "#bbb";
-    pctx.lineWidth = 10;
-    pctx.beginPath();
-    pctx.moveTo(cx - 25, cy - 48);
-    pctx.quadraticCurveTo(cx - 70, cy - 95, cx - 100, cy - 75);
-    pctx.stroke();
-
-    pctx.strokeStyle = "#ddd";
-    pctx.lineWidth = 10;
-    pctx.beginPath();
-    pctx.moveTo(cx + 45, cy - 95);
-    pctx.lineTo(cx + 115, cy);
-    pctx.stroke();
-
-    pctx.strokeStyle = c;
-    pctx.lineWidth = 7;
-    pctx.beginPath();
-    pctx.moveTo(cx + 48, cy - 88);
-    pctx.lineTo(cx + 105, cy - 5);
-    pctx.stroke();
-
-    pctx.fillStyle = c;
-    pctx.beginPath();
-    pctx.moveTo(cx - 70, cy - 80);
-    pctx.lineTo(cx - 42, cy - 118);
-    pctx.lineTo(cx + 35, cy - 112);
-    pctx.lineTo(cx + 68, cy - 72);
-    pctx.lineTo(cx + 35, cy - 47);
-    pctx.lineTo(cx - 50, cy - 50);
-    pctx.closePath();
-    pctx.fill();
-
-    pctx.fillStyle = bikeBrands[bike.brand].secondary;
-    pctx.beginPath();
-    pctx.moveTo(cx - 50, cy - 91);
-    pctx.lineTo(cx + 20, cy - 103);
-    pctx.lineTo(cx + 48, cy - 76);
-    pctx.lineTo(cx - 30, cy - 72);
-    pctx.fill();
-
-    pctx.fillStyle = c;
-    pctx.beginPath();
-    pctx.moveTo(cx - 135, cy - 22);
-    pctx.lineTo(cx - 105, cy - 80);
-    pctx.lineTo(cx - 60, cy - 90);
-    pctx.lineTo(cx - 85, cy - 52);
-    pctx.closePath();
-    pctx.fill();
-
-    pctx.beginPath();
-    pctx.moveTo(cx + 90, cy - 60);
-    pctx.lineTo(cx + 155, cy - 37);
-    pctx.lineTo(cx + 145, cy - 28);
-    pctx.lineTo(cx + 105, cy - 38);
-    pctx.closePath();
-    pctx.fill();
-
-    pctx.fillStyle = "#171717";
-    pctx.beginPath();
-    pctx.moveTo(cx - 65, cy - 112);
-    pctx.lineTo(cx - 30, cy - 130);
-    pctx.lineTo(cx + 35, cy - 115);
-    pctx.lineTo(cx + 45, cy - 104);
-    pctx.lineTo(cx - 45, cy - 100);
-    pctx.fill();
-
-    pctx.strokeStyle = colors[bike.suit];
-    pctx.lineWidth = 17;
-    pctx.lineCap = "round";
-    pctx.beginPath();
-    pctx.moveTo(cx - 5, cy - 120);
-    pctx.lineTo(cx - 20, cy - 65);
-    pctx.stroke();
-
-    pctx.fillStyle = colors[bike.boots];
-    pctx.fillRect(cx - 30, cy - 68, 28, 17);
-
-    pctx.strokeStyle = colors[bike.suit];
-    pctx.lineWidth = 25;
-    pctx.beginPath();
-    pctx.moveTo(cx - 5, cy - 125);
-    pctx.lineTo(cx + 35, cy - 180);
-    pctx.stroke();
-
-    pctx.strokeStyle = colors[bike.suit];
-    pctx.lineWidth = 13;
-    pctx.beginPath();
-    pctx.moveTo(cx + 28, cy - 165);
-    pctx.lineTo(cx + 80, cy - 140);
-    pctx.stroke();
-
-    pctx.fillStyle = colors[bike.gloves];
-    pctx.beginPath();
-    pctx.arc(cx + 82, cy - 140, 10, 0, Math.PI * 2);
-    pctx.fill();
-
-    if (bike.leatt) {
-        pctx.strokeStyle = "#111";
-        pctx.lineWidth = 9;
-        pctx.beginPath();
-        pctx.arc(cx + 15, cy - 176, 17, 0.1, Math.PI * 1.8);
-        pctx.stroke();
-    }
-
-    pctx.fillStyle = colors[bike.helmet];
-    pctx.beginPath();
-    pctx.arc(cx + 42, cy - 202, 25, 0, Math.PI * 2);
-    pctx.fill();
-
-    pctx.fillStyle = colors[bike.helmet];
-    pctx.beginPath();
-    pctx.moveTo(cx + 48, cy - 200);
-    pctx.lineTo(cx + 77, cy - 188);
-    pctx.lineTo(cx + 65, cy - 177);
-    pctx.lineTo(cx + 43, cy - 183);
-    pctx.fill();
-
-    pctx.fillStyle = colors[bike.goggles];
-    pctx.fillRect(cx + 55, cy - 208, 25, 9);
-
-    pctx.strokeStyle = "#222";
-    pctx.lineWidth = 5;
-    pctx.beginPath();
-    pctx.moveTo(cx + 48, cy - 143);
-    pctx.lineTo(cx + 83, cy - 155);
-    pctx.stroke();
-
-    pctx.fillStyle = bikeBrands[bike.brand].dark;
-    pctx.font = "bold 19px Arial";
-    pctx.fillText(bike.number, cx - 32, cy - 70);
-}
-
-[
-    "bike-brand", "bike-model", "bike-color", "bike-number",
-    "helmet", "goggles", "gloves", "suit", "boots", "leatt-brace"
-].forEach(id => {
-    $(id).addEventListener("input", updateGarageSummary);
-    $(id).addEventListener("change", updateGarageSummary);
-});
-
-$("save-garage").addEventListener("click", () => {
-    readGarageChoices();
-    showMenu();
-});
-
-// ==========================================
-// SÉLECTION DES CIRCUITS
-// ==========================================
-
-function buildTrackSelector() {
-    const select = $("track-select");
-    select.innerHTML = "";
-
-    tracks.forEach((track, index) => {
-        const option = document.createElement("option");
-        option.value = index;
-        option.textContent = `${String(index + 1).padStart(2, "0")} - ${track.name} (${track.difficulty})`;
-        select.appendChild(option);
-    });
-
-    select.value = String(currentTrack);
-    updateTrackDescription();
-}
-
-function updateTrackDescription() {
-    currentTrack = Number($("track-select").value);
-    const track = tracks[currentTrack];
-
-    $("track-description").textContent =
-        `${track.difficulty} · ${track.description}`;
-}
-
-$("track-select").addEventListener("change", updateTrackDescription);
-
-// ==========================================
-// MENUS
-// ==========================================
-
-function showScreen(screen) {
-    [menu, garageScreen, championshipScreen, resultScreen]
-        .forEach(element => element.classList.add("hidden"));
-
-    screen.classList.remove("hidden");
-    hud.style.display = "none";
-    controls.style.display = "none";
-    $("race-message").textContent = "";
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s=>s.classList.add("hidden"));
+  if (id) $(id).classList.remove("hidden");
 }
 
 function showMenu() {
-    running = false;
-    stopEngineSound();
-    showScreen(menu);
-    buildTrackSelector();
+  running = false;
+  $("hud").classList.add("hidden");
+  $("touch-controls").classList.add("hidden");
+  $("start-gate").classList.add("hidden");
+  $("race-message").textContent = "";
+  showScreen("main-menu");
+  updateCareerScreen();
+  updateStatsScreen();
+  updateWallets();
 }
 
-$("play-button").addEventListener("click", () => {
-    championshipMode = false;
-    currentTrack = Number($("track-select").value);
-    startRace();
-});
-
-$("garage-button").addEventListener("click", () => {
-    updateGarageSummary();
-    showScreen(garageScreen);
-});
-
-$("championship-button").addEventListener("click", () => {
-    championshipMode = true;
-    championshipRace = 0;
-    championshipPoints = [0, 0, 0, 0];
-    updateChampionshipInfo();
-    showScreen(championshipScreen);
-});
-
-document.querySelectorAll(".back-button").forEach(button => {
-    button.addEventListener("click", showMenu);
-});
-
-$("start-championship").addEventListener("click", () => {
-    championshipMode = true;
-    championshipRace = 0;
-    championshipPoints = [0, 0, 0, 0];
-    currentTrack = 0;
-    startRace();
-});
-
-$("menu-button").addEventListener("click", showMenu);
-
-$("next-race").addEventListener("click", () => {
-    if (championshipMode && championshipRace < tracks.length - 1) {
-        championshipRace++;
-        currentTrack = championshipRace;
-        startRace();
-    } else if (!championshipMode) {
-        startRace();
-    } else {
-        showMenu();
-    }
-});
-
-function updateChampionshipInfo() {
-    $("championship-info").innerHTML = tracks.map((track, index) =>
-        `<div>${String(index + 1).padStart(2, "0")}. ${track.name} — ${track.difficulty}</div>`
-    ).join("");
+function showMessage(text,duration=1.5) {
+  $("race-message").textContent = text;
+  messageTimer = duration;
 }
 
-// ==========================================
-// SON
-// ==========================================
-
-function startEngineSound() {
-    try {
-        if (!soundContext) {
-            soundContext = new (window.AudioContext || window.webkitAudioContext)();
-            engineOscillator = soundContext.createOscillator();
-            engineGain = soundContext.createGain();
-
-            engineOscillator.type = "sawtooth";
-            engineOscillator.frequency.value = 65;
-            engineGain.gain.value = 0.025;
-
-            engineOscillator.connect(engineGain);
-            engineGain.connect(soundContext.destination);
-            engineOscillator.start();
-        }
-
-        if (soundContext.state === "suspended") {
-            soundContext.resume();
-        }
-    } catch (error) {
-        console.log("Son non disponible");
-    }
+function formatTime(seconds) {
+  const m = Math.floor(seconds/60);
+  const s = (seconds%60).toFixed(2).padStart(5,"0");
+  return String(m).padStart(2,"0")+":"+s;
 }
 
-function updateEngineSound() {
-    if (!engineOscillator || !soundContext) return;
+// ======================================================
+// CIRCUITS
+// ======================================================
 
-    engineOscillator.frequency.setTargetAtTime(
-        55 + bike.speed * 0.18,
-        soundContext.currentTime,
-        0.08
-    );
-
-    const volume = running && !bike.crashed
-        ? 0.018 + bike.speed / 30000
-        : 0;
-
-    engineGain.gain.setTargetAtTime(
-        volume,
-        soundContext.currentTime,
-        0.1
-    );
+function buildTrackSelector() {
+  const select = $("track-select");
+  select.innerHTML = "";
+  tracks.forEach((track,i)=>{
+    const option = document.createElement("option");
+    option.value = i;
+    option.textContent = `${String(i+1).padStart(2,"0")} - ${track.name}`;
+    select.appendChild(option);
+  });
+  select.value = selectedTrack;
+  updateTrackDescription();
 }
 
-function stopEngineSound() {
-    if (engineGain && soundContext) {
-        engineGain.gain.setTargetAtTime(
-            0,
-            soundContext.currentTime,
-            0.1
-        );
-    }
+function updateTrackDescription() {
+  selectedTrack = Number($("track-select").value)||0;
+  const t = tracks[selectedTrack];
+  $("track-description").textContent = `${t.difficulty} · ${t.description}`;
 }
 
-function playCrashSound() {
-    if (!soundContext) return;
-
-    try {
-        const oscillator = soundContext.createOscillator();
-        const gain = soundContext.createGain();
-
-        oscillator.type = "square";
-        oscillator.frequency.setValueAtTime(110, soundContext.currentTime);
-        oscillator.frequency.exponentialRampToValueAtTime(
-            35,
-            soundContext.currentTime + 0.25
-        );
-
-        gain.gain.setValueAtTime(0.12, soundContext.currentTime);
-        gain.gain.exponentialRampToValueAtTime(
-            0.001,
-            soundContext.currentTime + 0.3
-        );
-
-        oscillator.connect(gain);
-        gain.connect(soundContext.destination);
-        oscillator.start();
-        oscillator.stop(soundContext.currentTime + 0.3);
-    } catch (error) {}
-}
-
-// ==========================================
-// TERRAIN : FORMES DES OBSTACLES
-// ==========================================
+$("track-select").addEventListener("change",updateTrackDescription);
 
 function prepareTrack() {
-    obstacles = tracks[currentTrack].obstacles.map(item => ({
-        x: item[0],
-        type: item[1],
-        height: item[2],
-        width: item[3]
-    }));
+  currentTrack = tracks[selectedTrack];
+  obstacles = currentTrack.obstacles.map(([type,x,height],i)=>({
+    type,x,height,
+    width:type==="WHOOPS"?260:type==="TRIPLE"?230:190,
+    id:i
+  }));
 }
 
-// Interpolation douce entre deux valeurs.
-function smoothStep(a, b, value) {
-    const t = Math.max(0, Math.min(1, (value - a) / (b - a)));
-    return t * t * (3 - 2 * t);
+// ======================================================
+// BOUTIQUE MX
+// ======================================================
+
+function renderShop(category=shopCategory) {
+  shopCategory = category;
+  document.querySelectorAll(".shop-tab").forEach(tab=>{
+    tab.classList.toggle("active",tab.dataset.category===category);
+  });
+
+  const container = $("shop-items");
+  container.innerHTML = "";
+
+  shopItems.filter(item=>item.category===category).forEach(item=>{
+    const owned = owns(item.id);
+    const card = document.createElement("article");
+    card.className = "shop-item";
+
+    if (category==="decos") {
+      const swatch = document.createElement("div");
+      swatch.className = "kit-swatch";
+      swatch.style.setProperty("--kit-a",item.a);
+      swatch.style.setProperty("--kit-b",item.b);
+      card.appendChild(swatch);
+    }
+
+    const title = document.createElement("h3");
+    title.textContent = item.name;
+    card.appendChild(title);
+
+    const description = document.createElement("p");
+    description.textContent = item.description;
+    card.appendChild(description);
+
+    const price = document.createElement("div");
+    price.className = "price";
+    price.textContent = item.free ? "OFFERT" : `${item.price} MX`;
+    card.appendChild(price);
+
+    const button = document.createElement("button");
+    button.textContent = owned ? "DÉJÀ POSSÉDÉ" : item.free ? "RÉCUPÉRER" : "ACHETER";
+    if (owned) button.classList.add("owned");
+    button.disabled = owned;
+    button.addEventListener("click",()=>purchaseItem(item.id));
+    card.appendChild(button);
+
+    container.appendChild(card);
+  });
+
+  updateWallets();
 }
 
-function obstacleShape(obstacle, x) {
-    const left = obstacle.x - obstacle.width / 2;
-    const right = obstacle.x + obstacle.width / 2;
+function purchaseItem(id) {
+  const item = shopItems.find(x=>x.id===id);
+  if (!item) return;
+  if (owns(id)) {
+    showMessage("DÉJÀ POSSÉDÉ !");
+    return;
+  }
+  if (saveData.mx < item.price) {
+    showMessage("PAS ASSEZ DE MX !");
+    return;
+  }
 
-    if (x <= left || x >= right) return 0;
+  if (!item.free) saveData.mx -= item.price;
+  saveData.ownedItems.push(id);
 
-    const t = (x - left) / obstacle.width;
-    const h = obstacle.height;
+  if (item.category==="bikes") {
+    bike.brand = item.brand;
+    bike.model = item.model;
+    $("bike-brand").value = item.brand;
+    $("bike-model").value = item.model;
+  }
 
-    if (obstacle.type === "TABLE") {
-        const rampUp = smoothStep(0, 0.35, t);
-        const rampDown = 1 - smoothStep(0.65, 1, t);
-        return -h * Math.min(rampUp, rampDown);
-    }
+  if (item.category==="decos") {
+    saveData.selectedDeco = item.id;
+    bike.deco = item.id;
+    $("deco-kit").value = item.id;
+  }
 
-    if (obstacle.type === "RAMP") {
-        const rampUp = smoothStep(0, 0.72, t);
-        const rampDown = 1 - smoothStep(0.88, 1, t);
-        return -h * Math.min(rampUp, rampDown);
-    }
+  if (item.category==="gear") {
+    bike.helmet = item.helmet;
+    bike.goggles = item.color;
+    bike.gloves = item.color;
+    bike.suit = item.color;
+    bike.boots = item.color;
+    $("helmet").value = item.helmet;
+    $("goggles").value = item.color;
+    $("gloves").value = item.color;
+    $("suit").value = item.color;
+    $("boots").value = item.color;
+  }
 
-    if (obstacle.type === "DOUBLE") {
-        const first = Math.max(0, 1 - Math.abs(t - 0.27) / 0.20);
-        const second = Math.max(0, 1 - Math.abs(t - 0.75) / 0.20);
-        return -h * Math.max(first, second);
-    }
-
-    if (obstacle.type === "TRIPLE") {
-        const first = Math.max(0, 1 - Math.abs(t - 0.18) / 0.15);
-        const second = Math.max(0, 1 - Math.abs(t - 0.50) / 0.15);
-        const third = Math.max(0, 1 - Math.abs(t - 0.82) / 0.15);
-        return -h * Math.max(first, second, third);
-    }
-
-    if (obstacle.type === "WHOOPS") {
-        const waves = Math.sin(t * Math.PI * 8);
-        const envelope = Math.sin(t * Math.PI);
-        return -Math.max(0, waves) * envelope * h;
-    }
-
-    return 0;
+  saveProgress();
+  updateWallets();
+  renderShop(shopCategory);
+  updateGarageSummary();
+  showMessage(item.free ? "ARTICLE RÉCUPÉRÉ !" : "ACHAT EFFECTUÉ !");
 }
 
-function terrainHeight(x) {
-    let height =
-        groundY +
-        Math.sin(x * 0.0017) * 12 +
-        Math.sin(x * 0.004) * 5;
+document.querySelectorAll(".shop-tab").forEach(tab=>{
+  tab.addEventListener("click",()=>renderShop(tab.dataset.category));
+});
 
-    if (currentTrack >= 5) {
-        height += Math.sin(x * 0.0009) * 16;
-    }
+$("shop-button").addEventListener("click",()=>{
+  renderShop("bikes");
+  showScreen("shop-screen");
+});
 
-    if (currentTrack >= 8) {
-        height += Math.sin(x * 0.0025) * 9;
-    }
+$("garage-shop").addEventListener("click",()=>{
+  renderShop("bikes");
+  showScreen("shop-screen");
+});
 
-    for (const obstacle of obstacles) {
-        height += obstacleShape(obstacle, x);
-    }
+$("shop-garage").addEventListener("click",()=>{
+  updateGarageSummary();
+  showScreen("garage-screen");
+});
 
-    return height;
+$("result-shop").addEventListener("click",()=>{
+  renderShop("bikes");
+  showScreen("shop-screen");
+});
+
+// ======================================================
+// GARAGE ET PERSONNALISATION
+// ======================================================
+
+function getBikeItem(brand,model) {
+  return shopItems.find(item=>
+    item.category==="bikes" &&
+    item.brand===brand &&
+    item.model===model
+  );
 }
 
-function terrainSlope(x) {
-    const sample = 4;
-    return (terrainHeight(x + sample) - terrainHeight(x - sample)) / (sample * 2);
+function populateDecoSelect() {
+  const select = $("deco-kit");
+  select.innerHTML = "";
+  shopItems.filter(item=>item.category==="decos" && owns(item.id)).forEach(item=>{
+    const option = document.createElement("option");
+    option.value = item.id;
+    option.textContent = item.name;
+    select.appendChild(option);
+  });
+  select.value = owns(saveData.selectedDeco) ? saveData.selectedDeco : "deco-free";
 }
 
-// ==========================================
-// DÉPART DE COURSE
-// ==========================================
+function readGarage() {
+  const brand = $("bike-brand").value;
+  const model = $("bike-model").value;
+  const bikeItem = getBikeItem(brand,model);
+
+  if (!bikeItem || !owns(bikeItem.id)) {
+    showMessage("MOTO NON POSSÉDÉE !");
+    const ownedBike = shopItems.find(item=>
+      item.category==="bikes" && owns(item.id)
+    );
+    $("bike-brand").value = ownedBike.brand;
+    $("bike-model").value = ownedBike.model;
+  }
+
+  bike.brand = $("bike-brand").value;
+  bike.model = $("bike-model").value;
+  bike.color = $("bike-color").value;
+  bike.number = Math.max(1,Math.min(999,Number($("bike-number").value)||1));
+  bike.helmet = $("helmet").value;
+  bike.goggles = $("goggles").value;
+  bike.gloves = $("gloves").value;
+  bike.suit = $("suit").value;
+  bike.boots = $("boots").value;
+  bike.leatt = $("leatt-brace").checked;
+
+  const decoId = $("deco-kit").value;
+  bike.deco = owns(decoId) ? decoId : "deco-free";
+  saveData.selectedDeco = bike.deco;
+
+  bike.maxSpeed = bike.model==="125"?680:bike.model==="250"?730:780;
+  bike.acceleration = bike.model==="125"?470:bike.model==="250"?450:430;
+}
+
+function updateGarageSummary() {
+  populateDecoSelect();
+  readGarage();
+  $("garage-summary").textContent =
+    `${bike.brand} ${bike.model} · NUMÉRO ${bike.number} · ${getDecoName(bike.deco)}`;
+  drawGaragePreview();
+  updateWallets();
+}
+
+function getDeco(id) {
+  return shopItems.find(item=>item.id===id) || shopItems[16];
+}
+
+function getDecoName(id) {
+  return getDeco(id).name;
+}
+
+function drawGaragePreview() {
+  const w = preview.width, h = preview.height;
+  pctx.clearRect(0,0,w,h);
+  const sky = pctx.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,"#416477");
+  sky.addColorStop(1,"#172126");
+  pctx.fillStyle = sky;
+  pctx.fillRect(0,0,w,h);
+  pctx.fillStyle = "#30352c";
+  pctx.fillRect(0,245,w,85);
+  pctx.fillStyle = "#b6ff00";
+  pctx.fillRect(0,245,w,3);
+  drawBikeShape(pctx,300,215,1.35,bike.color,bike.number,bike.suit,bike.helmet,0,false);
+  pctx.fillStyle = "#fff";
+  pctx.font = "bold 20px Arial";
+  pctx.fillText(`${bike.brand} ${bike.model}`,20,30);
+  pctx.font = "bold 13px Arial";
+  pctx.fillStyle = "#b6ff00";
+  pctx.fillText(getDecoName(bike.deco),20,52);
+}
+
+document.querySelectorAll("#garage-screen select, #garage-screen input").forEach(el=>{
+  el.addEventListener("input",updateGarageSummary);
+  el.addEventListener("change",updateGarageSummary);
+});
+
+$("bike-brand").addEventListener("change",()=>{
+  const item = getBikeItem($("bike-brand").value,$("bike-model").value);
+  if (!item || !owns(item.id)) {
+    const available = shopItems.find(x=>
+      x.category==="bikes" && x.brand===$("bike-brand").value && owns(x.id)
+    );
+    if (available) $("bike-model").value = available.model;
+    else {
+      showMessage("ACHÈTE CETTE MOTO EN BOUTIQUE !");
+      const owned = shopItems.find(x=>x.category==="bikes"&&owns(x.id));
+      $("bike-brand").value = owned.brand;
+      $("bike-model").value = owned.model;
+    }
+  }
+  updateGarageSummary();
+});
+
+$("bike-model").addEventListener("change",()=>{
+  const item = getBikeItem($("bike-brand").value,$("bike-model").value);
+  if (!item || !owns(item.id)) {
+    showMessage("ACHÈTE CETTE MOTO EN BOUTIQUE !");
+    const owned = shopItems.find(x=>x.category==="bikes"&&owns(x.id));
+    $("bike-brand").value = owned.brand;
+    $("bike-model").value = owned.model;
+  }
+  updateGarageSummary();
+});
+
+$("deco-kit").addEventListener("change",()=>{
+  bike.deco = $("deco-kit").value;
+  saveData.selectedDeco = bike.deco;
+  saveProgress();
+  updateGarageSummary();
+});
+
+$("save-garage").addEventListener("click",()=>{
+  readGarage();
+  saveProgress();
+  showMessage("GARAGE ENREGISTRÉ !");
+  drawGaragePreview();
+});
+
+// ======================================================
+// MENU
+// ======================================================
+
+$("play-button").addEventListener("click",()=>{
+  championshipMode = false;
+  careerMode = false;
+  selectedTrack = Number($("track-select").value)||0;
+  startRace();
+});
+
+$("garage-button").addEventListener("click",()=>{
+  updateGarageSummary();
+  showScreen("garage-screen");
+});
+
+$("career-button").addEventListener("click",()=>{
+  updateCareerScreen();
+  showScreen("career-screen");
+});
+
+$("stats-button").addEventListener("click",()=>{
+  updateStatsScreen();
+  showScreen("stats-screen");
+});
+
+$("championship-button").addEventListener("click",()=>{
+  updateChampionshipScreen();
+  showScreen("championship-screen");
+});
+
+$("career-start").addEventListener("click",()=>{
+  careerMode = true;
+  championshipMode = false;
+  if (saveData.careerRace>=10) {
+    saveData.careerRace=0;
+    saveData.careerPoints=0;
+    saveProgress();
+  }
+  selectedTrack=saveData.careerRace;
+  startRace();
+});
+
+$("start-championship").addEventListener("click",()=>{
+  championshipMode=true;
+  careerMode=false;
+  championshipRace=0;
+  championshipPoints=0;
+  selectedTrack=0;
+  startRace();
+});
+
+document.querySelectorAll(".back-button").forEach(b=>b.addEventListener("click",showMenu));
+$("menu-button").addEventListener("click",showMenu);
+
+$("reset-stats").addEventListener("click",()=>{
+  if (!confirm("Effacer toutes les statistiques, les MX et les achats ?")) return;
+  saveData = {...defaultSave,ownedItems:[...defaultSave.ownedItems]};
+  bike.deco="deco-free";
+  saveProgress();
+  updateStatsScreen();
+  updateCareerScreen();
+  updateWallets();
+  updateGarageSummary();
+});
+
+// ======================================================
+// CHAMPIONNAT
+// ======================================================
+
+function updateChampionshipScreen() {
+  let html="<p>10 circuits · 4 pilotes · Un seul champion.</p>";
+  tracks.forEach((t,i)=>{
+    html+=`<p>${i+1}. ${t.name} <small>— ${t.difficulty}</small></p>`;
+  });
+  $("championship-info").innerHTML=html;
+}
+
+// ======================================================
+// DÉPART ET GRILLE
+// ======================================================
 
 function startRace() {
-    readGarageChoices();
-    prepareTrack();
+  readGarage();
+  prepareTrack();
 
-    cameraX = 0;
-    raceTime = 0;
-    crashCount = 0;
-    raceFinished = false;
-    running = true;
-    countdown = 3;
+  raceFinished=false;
+  running=true;
+  raceTime=0;
+  raceStartTime=0;
+  crashCount=0;
+  cameraX=0;
+  startLights=0;
+  startGo=false;
+  countdown=4;
+  jumpCooldown=0;
+  dust=[];
 
-    bike.x = 120;
-    bike.speed = 0;
-    bike.verticalSpeed = 0;
-    bike.angle = 0;
-    bike.angularSpeed = 0;
-    bike.onGround = true;
-    bike.crashed = false;
-    bike.crashTimer = 0;
-    bike.invincible = 0;
-    bike.y = terrainHeight(bike.x) - 25;
+  bike.x=120;
+  bike.speed=0;
+  bike.verticalSpeed=0;
+  bike.angle=0;
+  bike.angularSpeed=0;
+  bike.onGround=true;
+  bike.crashed=false;
+  bike.crashTimer=0;
+  bike.invincible=0;
+  bike.y=groundHeight(bike.x)-25;
 
-    opponents = [
-        createOpponent("PILOTE 03", "HONDA", 600, 80),
-        createOpponent("PILOTE 04", "KTM", 650, 40),
-        createOpponent("PILOTE 05", "KAWASAKI", 620, 0)
-    ];
+  const names=["ALEX","MATEO","LUCAS"];
+  const colors=["#1687ff","#ed2424","#ff7200"];
+  opponents=names.map((name,i)=>({
+    name,color:colors[i],brand:["YAMAHA","HONDA","KTM"][i],
+    distance:80+i*55,speed:0,maxSpeed:650+Math.random()*100,
+    angle:0,y:0
+  }));
 
-    Object.keys(input).forEach(key => input[key] = false);
+  Object.keys(input).forEach(k=>input[k]=false);
 
-    [menu, garageScreen, championshipScreen, resultScreen]
-        .forEach(screen => screen.classList.add("hidden"));
-
-    hud.style.display = "flex";
-    controls.style.display = "flex";
-
-    startEngineSound();
-    $("race-message").textContent = "3";
-
-    lastTime = performance.now();
-    requestAnimationFrame(loop);
+  showScreen(null);
+  $("hud").classList.remove("hidden");
+  $("touch-controls").classList.remove("hidden");
+  $("start-gate").classList.remove("hidden");
+  $("race-message").textContent="";
+  updateHUD();
+  updateWallets();
+  lastTime=performance.now();
+  requestAnimationFrame(loop);
 }
 
-function createOpponent(name, brand, speed, distance) {
-    return {
-        name,
-        brand,
-        color: bikeBrands[brand].color,
-        distance,
-        speed,
-        maxSpeed: speed + Math.random() * 35,
-        angle: 0
-    };
-}
+function updateStartGate(dt) {
+  countdown-=dt;
+  const lights=document.querySelectorAll(".gate-light");
+  const elapsed=4-countdown;
+  const lit=Math.min(4,Math.floor(elapsed));
+  lights.forEach((light,i)=>{
+    light.classList.toggle("active",i<lit&&elapsed<4);
+    light.classList.remove("green");
+  });
 
-// ==========================================
-// COMMANDES CLAVIER
-// ==========================================
+  if (countdown>0) {
+    $("gate-countdown").textContent=Math.ceil(countdown);
+    return;
+  }
 
-window.addEventListener("keydown", event => {
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) {
-        event.preventDefault();
-    }
-
-    const key = event.key.toLowerCase();
-
-    if (event.key === "ArrowUp" || key === "z") input.gas = true;
-    if (event.key === "ArrowDown" || key === "s") input.brake = true;
-    if (event.key === "ArrowLeft" || key === "q") input.left = true;
-    if (event.key === "ArrowRight" || key === "d") input.right = true;
-    if (event.code === "Space") input.jump = true;
-});
-
-window.addEventListener("keyup", event => {
-    const key = event.key.toLowerCase();
-
-    if (event.key === "ArrowUp" || key === "z") input.gas = false;
-    if (event.key === "ArrowDown" || key === "s") input.brake = false;
-    if (event.key === "ArrowLeft" || key === "q") input.left = false;
-    if (event.key === "ArrowRight" || key === "d") input.right = false;
-    if (event.code === "Space") input.jump = false;
-});
-
-// ==========================================
-// COMMANDES TACTILES
-// ==========================================
-
-function bindHoldButton(id, property) {
-    const button = $(id);
-
-    button.addEventListener("pointerdown", event => {
-        event.preventDefault();
-        input[property] = true;
-        button.setPointerCapture(event.pointerId);
+  if (!startGo) {
+    startGo=true;
+    startLights=1;
+    lights.forEach(light=>{
+      light.classList.remove("active");
+      light.classList.add("green");
     });
+    $("gate-countdown").textContent="GO !";
+    showMessage("GO !",1.1);
+    raceStartTime=performance.now();
+  }
 
-    button.addEventListener("pointerup", () => input[property] = false);
-    button.addEventListener("pointercancel", () => input[property] = false);
-    button.addEventListener("lostpointercapture", () => input[property] = false);
+  if (countdown < -1.2) $("start-gate").classList.add("hidden");
 }
 
-bindHoldButton("accelerate", "gas");
-bindHoldButton("brake", "brake");
-bindHoldButton("lean-left", "left");
-bindHoldButton("lean-right", "right");
-bindHoldButton("jump", "jump");
+// ======================================================
+// PHYSIQUE ARCADE ET TERRAIN
+// ======================================================
 
-// ==========================================
-// PHYSIQUE AMÉLIORÉE
-// ==========================================
+function smooth(a,b,t) {
+  t=Math.max(0,Math.min(1,(t-a)/(b-a)));
+  return t*t*(3-2*t);
+}
+
+function obstacleHeightAt(ob,x) {
+  const t=(x-ob.x)/ob.width;
+  if (t<=0||t>=1) return 0;
+
+  if (ob.type==="WHOOPS") return Math.max(0,Math.sin(t*Math.PI*5))*27;
+
+  const peak=ob.height;
+  if (ob.type==="RAMP") return peak*smooth(0,.65,t)*(1-smooth(.78,1,t));
+  if (ob.type==="DOUBLE") return peak*Math.max(0,1-Math.abs(t-.5)*3.1);
+  if (ob.type==="TRIPLE") {
+    return peak*Math.max(
+      0,
+      1-Math.abs(t-.18)*5,
+      1-Math.abs(t-.5)*5,
+      1-Math.abs(t-.82)*5
+    );
+  }
+  return peak*Math.sin(Math.PI*t);
+}
+
+function groundHeight(x) {
+  let y=groundY+Math.sin(x*.003)*5+Math.sin(x*.009)*2;
+  for (const ob of obstacles) y-=obstacleHeightAt(ob,x);
+  return y;
+}
+
+function findLaunch(x) {
+  for (const ob of obstacles) {
+    if (ob.type==="WHOOPS") continue;
+    const start=ob.x;
+    const launchPoint=ob.x+ob.width*.28;
+    if (x>=start-8&&x<=launchPoint) {
+      const current=obstacleHeightAt(ob,x);
+      const ahead=obstacleHeightAt(ob,x+22);
+      if (ahead-current>1.8) return {power:Math.min(1.4,(ahead-current)/15)};
+    }
+  }
+  return null;
+}
 
 function updateBike(dt) {
-    if (bike.crashed) {
-        bike.crashTimer -= dt;
-        bike.speed *= Math.pow(0.97, dt * 60);
+  if (bike.crashed) {
+    bike.crashTimer-=dt;
+    bike.speed=Math.max(0,bike.speed-450*dt);
+    if (bike.crashTimer<=0) {
+      bike.crashed=false;
+      bike.invincible=1;
+      bike.speed=170;
+      bike.angle=0;
+      bike.verticalSpeed=0;
+      bike.y=groundHeight(bike.x)-25;
+      bike.onGround=true;
+      showMessage("C'EST REPARTI !");
+    }
+    return;
+  }
 
-        if (bike.crashTimer <= 0) {
-            bike.crashed = false;
-            bike.speed = 120;
-            bike.angle = 0;
-            bike.angularSpeed = 0;
-            bike.verticalSpeed = 0;
-            bike.onGround = true;
-            bike.y = terrainHeight(bike.x) - 25;
-            bike.invincible = 1.5;
+  if (bike.invincible>0) bike.invincible-=dt;
+  if (jumpCooldown>0) jumpCooldown-=dt;
+
+  if (input.gas&&startGo) bike.speed+=bike.acceleration*dt;
+  else if (!input.gas) bike.speed-=100*dt;
+
+  if (input.brake) bike.speed-=bike.brakePower*dt;
+  bike.speed=Math.max(0,Math.min(bike.maxSpeed,bike.speed));
+
+  if (input.left) bike.angularSpeed-=3.2*dt;
+  if (input.right) bike.angularSpeed+=3.2*dt;
+  bike.angularSpeed*=Math.pow(.07,dt);
+  bike.angle+=bike.angularSpeed;
+
+  if (input.jump&&bike.onGround&&bike.speed>100&&jumpCooldown<=0&&startGo) {
+    bike.verticalSpeed=-390-bike.speed*.18;
+    bike.onGround=false;
+    jumpCooldown=.45;
+  }
+
+  const launch=findLaunch(bike.x);
+  if (launch&&bike.onGround&&bike.speed>170&&jumpCooldown<=0&&startGo) {
+    bike.verticalSpeed=-Math.min(620,270+bike.speed*.25+launch.power*110);
+    bike.onGround=false;
+    jumpCooldown=.75;
+  }
+
+  if (startGo) bike.x+=bike.speed*dt;
+  cameraX=Math.max(0,bike.x-W*.28);
+
+  if (!bike.onGround) {
+    bike.verticalSpeed+=900*dt;
+    bike.y+=bike.verticalSpeed*dt;
+    bike.angle+=bike.angularSpeed*dt;
+
+    const floor=groundHeight(bike.x)-25;
+    if (bike.y>=floor&&bike.verticalSpeed>0) {
+      const impact=bike.verticalSpeed;
+      bike.y=floor;
+      bike.verticalSpeed=0;
+      bike.onGround=true;
+
+      if (Math.abs(bike.angle)>1.12&&impact>180) crash();
+      else {
+        bike.angle*=.35;
+        bike.angularSpeed*=.25;
+        if (impact>570&&bike.speed>420) {
+          bike.speed*=.78;
+          showMessage("GROS ATTERRISSAGE !");
         }
-        return;
+      }
     }
+  } else {
+    bike.y=groundHeight(bike.x)-25;
+    bike.angle*=Math.pow(.04,dt);
+  }
 
-    // Accélération et freinage.
-    if (input.gas) bike.speed += bike.acceleration * dt;
-    else bike.speed -= 100 * dt;
+  if (bike.onGround&&Math.abs(bike.angle)>1.5&&bike.speed>200) crash();
 
-    if (input.brake) bike.speed -= bike.brakePower * dt;
-
-    bike.speed = Math.max(0, Math.min(bike.speed, bike.maxSpeed));
-
-    // Inclinaison du pilote en l'air.
-    if (input.left) bike.angularSpeed -= 2.7 * dt;
-    if (input.right) bike.angularSpeed += 2.7 * dt;
-
-    if (!input.left && !input.right) {
-        bike.angularSpeed *= Math.pow(0.91, dt * 60);
-    }
-
-    bike.angle += bike.angularSpeed * dt;
-    bike.angularSpeed = Math.max(-2.8, Math.min(2.8, bike.angularSpeed));
-
-    // Saut manuel.
-    if (input.jump && bike.onGround && bike.speed > 120) {
-        bike.verticalSpeed = -390 - bike.speed * 0.12;
-        bike.onGround = false;
-    }
-
-    // Détection de la rampe : la pente ascendante propulse la moto.
-    if (bike.onGround && bike.speed > 210 && !input.jump) {
-        const slope = terrainSlope(bike.x);
-
-        if (slope < -0.24) {
-            bike.verticalSpeed = slope * bike.speed * 0.78;
-            bike.verticalSpeed = Math.max(-620, bike.verticalSpeed);
-            bike.onGround = false;
-        }
-    }
-
-    // Mouvement horizontal.
-    bike.x += bike.speed * dt;
-    cameraX = bike.x;
-
-    if (!bike.onGround) {
-        bike.verticalSpeed += 900 * dt;
-        bike.y += bike.verticalSpeed * dt;
-
-        const ground = terrainHeight(bike.x) - 25;
-
-        // Atterrissage.
-        if (bike.y >= ground) {
-            const impact = bike.verticalSpeed;
-            bike.y = ground;
-            bike.verticalSpeed = 0;
-            bike.onGround = true;
-
-            if (Math.abs(bike.angle) > 0.95 && impact > 180) {
-                crash();
-            } else {
-                bike.angle *= 0.35;
-                bike.angularSpeed *= 0.35;
-
-                if (impact > 520 && bike.speed > 350) {
-                    bike.speed *= 0.88;
-                }
-            }
-        }
-    } else {
-        bike.y = terrainHeight(bike.x) - 25;
-
-        const slope = terrainSlope(bike.x);
-        const targetAngle = Math.atan(slope) * 0.7;
-        bike.angle += (targetAngle - bike.angle) * 5 * dt;
-
-        if (input.gas && bike.speed > 250) {
-            bike.angle -= 0.08 * dt;
-        }
-    }
-
-    if (bike.invincible > 0) bike.invincible -= dt;
-
-    if (Math.abs(bike.angle) > 1.35 && bike.onGround && bike.speed > 220) {
-        crash();
-    }
+  if (bike.speed>100&&Math.random()<.35) {
+    dust.push({x:bike.x-20,y:bike.y+20,life:.5,size:3+Math.random()*5});
+  }
 }
 
 function crash() {
-    if (bike.crashed || bike.invincible > 0) return;
-
-    bike.crashed = true;
-    bike.crashTimer = 2.2;
-    bike.speed = 0;
-    crashCount++;
-
-    playCrashSound();
-    $("race-message").textContent = "CHUTE !";
-
-    setTimeout(() => {
-        if (running && !raceFinished) {
-            $("race-message").textContent = "";
-        }
-    }, 1000);
+  if (bike.crashed||bike.invincible>0) return;
+  bike.crashed=true;
+  bike.crashTimer=1.8;
+  bike.speed=0;
+  bike.verticalSpeed=0;
+  crashCount++;
+  showMessage("CHUTE !");
 }
-
-// ==========================================
-// ADVERSAIRES ET CLASSEMENT
-// ==========================================
 
 function updateOpponents(dt) {
-    opponents.forEach((opponent, index) => {
-        const variation = Math.sin(raceTime * 1.4 + index) * 18;
-        opponent.distance += (opponent.maxSpeed + variation) * dt;
-        opponent.angle = Math.sin(raceTime * 3 + index) * 0.08;
-    });
+  if (!startGo) return;
+  opponents.forEach((op,i)=>{
+    const target=op.maxSpeed*(.86+Math.sin(raceTime*.4+i)*.08);
+    op.speed+=(target-op.speed)*dt*.6;
+    op.distance+=op.speed*dt;
+    op.y=groundHeight(op.distance)-25;
+  });
 }
 
-function getStandings() {
-    const riders = [
-        { name: "TOI", distance: bike.x, color: bike.color },
-        ...opponents.map(opponent => ({
-            name: opponent.name,
-            distance: opponent.distance,
-            color: opponent.color
-        }))
-    ];
+// ======================================================
+// CLASSEMENT ET RÉSULTATS
+// ======================================================
 
-    riders.sort((a, b) => b.distance - a.distance);
-    return riders;
+function getStandings() {
+  const all=[
+    {name:"TOI",distance:bike.x,color:bike.color,brand:bike.brand,player:true},
+    ...opponents
+  ];
+  return all.sort((a,b)=>b.distance-a.distance);
 }
 
 function updateHUD() {
-    $("timer").textContent = raceTime.toFixed(2);
-    $("speed").textContent = Math.round(bike.speed * 0.32);
-
-    const standings = getStandings();
-    const position = standings.findIndex(rider => rider.name === "TOI") + 1;
-
-    $("position").textContent = `${position}/4`;
-    $("lap").textContent = championshipMode
-        ? `${championshipRace + 1}/10`
-        : "1/1";
+  $("timer").textContent=formatTime(raceTime);
+  $("speed").textContent=Math.round(bike.speed*.19);
+  const standings=getStandings();
+  $("position").textContent=`${standings.findIndex(p=>p.player)+1}/4`;
+  $("lap").textContent="1/1";
 }
-
-// ==========================================
-// FIN DE COURSE ET CHAMPIONNAT
-// ==========================================
 
 function finishRace() {
-    if (raceFinished) return;
+  if (raceFinished) return;
+  raceFinished=true;
+  running=false;
 
-    raceFinished = true;
-    running = false;
-    stopEngineSound();
+  const standings=getStandings();
+  const position=standings.findIndex(p=>p.player)+1;
+  const points=[25,22,20,18][position-1]||0;
 
-    const standings = getStandings();
-    const position = standings.findIndex(rider => rider.name === "TOI") + 1;
-    const pointsTable = [25, 22, 20, 18];
+  saveData.races++;
+  saveData.crashes+=crashCount;
+  saveData.totalDistance+=currentTrack.length;
+  if (position===1) saveData.wins++;
+  if (position<=3) saveData.podiums++;
+  if (saveData.bestTime===null||raceTime<saveData.bestTime) {
+    saveData.bestTime=raceTime;
+  }
 
-    if (championshipMode) {
-        standings.forEach((rider, index) => {
-            if (rider.name === "TOI") {
-                championshipPoints[0] += pointsTable[index] || 0;
-            } else {
-                const opponentIndex = opponents.findIndex(o => o.name === rider.name);
-                if (opponentIndex >= 0) {
-                    championshipPoints[opponentIndex + 1] += pointsTable[index] || 0;
-                }
-            }
-        });
-    }
+  const reward=[500,300,200,100][position-1]||50;
+  addMX(reward);
+  addXP(position===1?120:position===2?90:60);
 
-    $("result-title").textContent =
-        position === 1 ? "VICTOIRE !" : "COURSE TERMINÉE";
+  if (careerMode) {
+    saveData.careerRace++;
+    saveData.careerPoints+=points;
+  }
+  if (championshipMode) {
+    championshipPoints+=points;
+    championshipRace++;
+  }
 
-    const rows = standings.map((rider, index) =>
-        `<div>${index + 1}. <span style="color:${rider.color}">${rider.name}</span></div>`
-    ).join("");
+  saveProgress();
+  updateWallets();
 
-    let extra = `
-        <p><strong>${tracks[currentTrack].name}</strong></p>
-        <p>Temps : ${raceTime.toFixed(2)} s</p>
-        <p>Chutes : ${crashCount}</p>
-        <h3>CLASSEMENT DE LA COURSE</h3>
-        ${rows}
-    `;
+  $("result-title").textContent=
+    position===1?"VICTOIRE !":position===2?"BELLE COURSE !":"COURSE TERMINÉE";
 
-    if (championshipMode) {
-        const sortedPoints = [
-            { name: "TOI", points: championshipPoints[0], color: bike.color },
-            ...opponents.map((opponent, index) => ({
-                name: opponent.name,
-                points: championshipPoints[index + 1],
-                color: opponent.color
-            }))
-        ].sort((a, b) => b.points - a.points);
+  $("podium-content").innerHTML="";
+  const podiumOrder=[standings[1],standings[0],standings[2]];
+  const classes=["second","first","third"];
 
-        extra += "<h3>CLASSEMENT DU CHAMPIONNAT</h3>";
+  podiumOrder.forEach((r,i)=>{
+    const div=document.createElement("div");
+    div.className="podium-place "+classes[i];
+    div.innerHTML=`<strong>${i===0?"2e":i===1?"1er":"3e"}</strong>
+      <span>${r.name}</span><small>${r.brand||bike.brand}</small>`;
+    $("podium-content").appendChild(div);
+  });
 
-        extra += sortedPoints.map((rider, index) =>
-            `<div>${index + 1}. <span style="color:${rider.color}">${rider.name}</span> — ${rider.points} pts</div>`
-        ).join("");
+  $("result-content").innerHTML=`
+    <div class="data-grid">
+      <div class="data-card"><strong>${position}/4</strong><small>POSITION</small></div>
+      <div class="data-card"><strong>${formatTime(raceTime)}</strong><small>TEMPS</small></div>
+      <div class="data-card"><strong>${points}</strong><small>POINTS</small></div>
+      <div class="data-card"><strong>+${reward} MX</strong><small>RÉCOMPENSE</small></div>
+    </div>
+    <p>${currentTrack.name}</p>
+    <p>Chutes : ${crashCount} · Niveau : ${saveData.level}</p>
+    <p>Portefeuille : ${saveData.mx} MX</p>
+    ${careerMode?`<p>Carrière : ${saveData.careerRace}/10 courses</p>`:""}
+    ${championshipMode?`<p>Points championnat : ${championshipPoints}</p>`:""}
+  `;
 
-        $("next-race").textContent =
-            championshipRace < tracks.length - 1
-                ? "COURSE SUIVANTE"
-                : "TERMINER LE CHAMPIONNAT";
-    } else {
-        $("next-race").textContent = "REJOUER";
-    }
+  $("next-race").textContent=
+    championshipMode&&championshipRace<10?"CIRCUIT SUIVANT":
+    careerMode&&saveData.careerRace<10?"COURSE SUIVANTE":"REJOUER";
 
-    $("result-content").innerHTML = extra;
-    showScreen(resultScreen);
+  $("next-race").onclick=nextRace;
+  $("hud").classList.add("hidden");
+  $("touch-controls").classList.add("hidden");
+  $("start-gate").classList.add("hidden");
+  showScreen("result-screen");
 }
 
-// ==========================================
-// DÉCOR
-// ==========================================
+function nextRace() {
+  if (championshipMode&&championshipRace<10) {
+    selectedTrack=championshipRace;
+    startRace();
+  } else if (careerMode&&saveData.careerRace<10) {
+    selectedTrack=saveData.careerRace;
+    startRace();
+  } else {
+    startRace();
+  }
+}
+
+// ======================================================
+// DESSIN DU DÉCOR
+// ======================================================
 
 function drawBackground() {
-    const track = tracks[currentTrack];
+  const sky=ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,currentTrack.sky);
+  sky.addColorStop(1,"#d4e4e6");
+  ctx.fillStyle=sky;
+  ctx.fillRect(0,0,W,H);
 
-    const gradient = ctx.createLinearGradient(0, 0, 0, H);
-    gradient.addColorStop(0, track.sky);
-    gradient.addColorStop(1, "#e5e9d8");
-
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.fillStyle = "#fff4b0";
+  ctx.fillStyle="rgba(255,255,255,.35)";
+  for (let i=0;i<5;i++) {
+    const x=((i*270-cameraX*.12)%(W+300)+W+300)%(W+300)-100;
     ctx.beginPath();
-    ctx.arc(W * 0.82, H * 0.18, 38, 0, Math.PI * 2);
+    ctx.arc(x,70+i%2*35,25,0,Math.PI*2);
+    ctx.arc(x+25,65+i%2*35,32,0,Math.PI*2);
+    ctx.arc(x+55,75+i%2*35,23,0,Math.PI*2);
     ctx.fill();
+  }
 
-    ctx.fillStyle = "#718b83";
-    ctx.beginPath();
-    ctx.moveTo(0, groundY - 100);
-
-    for (let x = 0; x <= W + 50; x += 50) {
-        const y = groundY - 110 -
-            Math.sin((x + cameraX * 0.12) * 0.008) * 65;
-        ctx.lineTo(x, y);
-    }
-
-    ctx.lineTo(W, H);
-    ctx.lineTo(0, H);
-    ctx.fill();
-
-    drawStands();
-}
-
-function drawStands() {
-    const standX = 260 - (cameraX * 0.35) % 500;
-
-    for (let index = -1; index < 4; index++) {
-        const x = standX + index * 500;
-
-        ctx.fillStyle = "#444";
-        ctx.fillRect(x, groundY - 145, 210, 45);
-
-        ctx.fillStyle = "#222";
-        ctx.fillRect(x - 8, groundY - 153, 226, 10);
-
-        for (let j = 0; j < 20; j++) {
-            ctx.fillStyle = ["#ff3030", "#1685ff", "#fff", "#b6ff00"][j % 4];
-            ctx.beginPath();
-            ctx.arc(x + 8 + j * 10, groundY - 120 - (j % 3) * 7, 4, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        ctx.fillStyle = "#fff";
-        ctx.font = "bold 16px Arial";
-        ctx.fillText("MX RACING", x + 48, groundY - 160);
-    }
+  ctx.fillStyle="#526c53";
+  ctx.beginPath();
+  ctx.moveTo(0,groundY+5);
+  for(let x=0;x<=W;x+=20) ctx.lineTo(x,groundY-60+Math.sin((x+cameraX*.2)*.004)*28);
+  ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
 }
 
 function drawTerrain() {
-    const track = tracks[currentTrack];
+  ctx.beginPath();
+  ctx.moveTo(0,H);
+  for(let x=0;x<=W+5;x+=5) ctx.lineTo(x,groundHeight(x+cameraX));
+  ctx.lineTo(W,H);
+  ctx.closePath();
+  ctx.fillStyle=currentTrack.ground;
+  ctx.fill();
 
-    ctx.beginPath();
-    ctx.moveTo(0, H);
+  ctx.beginPath();
+  for(let x=0;x<=W+5;x+=5) {
+    const y=groundHeight(x+cameraX);
+    if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  }
+  ctx.strokeStyle="#bca078";
+  ctx.lineWidth=4;
+  ctx.stroke();
 
-    for (let x = 0; x <= W + 5; x += 4) {
-        ctx.lineTo(x, terrainHeight(cameraX + x));
-    }
-
-    ctx.lineTo(W, H);
-    ctx.closePath();
-    ctx.fillStyle = track.ground;
-    ctx.fill();
-
-    ctx.strokeStyle = "#5e402b";
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-
-    for (let x = 0; x <= W + 5; x += 4) {
-        const y = terrainHeight(cameraX + x);
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-    }
-
-    ctx.stroke();
-
-    // Petite bande de terre au-dessus du terrain.
-    ctx.strokeStyle = "#c69a68";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-
-    for (let x = 0; x <= W + 5; x += 4) {
-        const y = terrainHeight(cameraX + x) - 3;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-    }
-
-    ctx.stroke();
+  ctx.fillStyle="rgba(0,0,0,.15)";
+  for(let i=0;i<30;i++) {
+    const x=(i*97-cameraX*.9)%(W+50);
+    ctx.fillRect(x,groundY+25+(i%5)*10,20,3);
+  }
 }
 
 function drawFinishLine() {
-    const finishX = tracks[currentTrack].length - cameraX;
-
-    if (finishX < -50 || finishX > W + 50) return;
-
-    const y = terrainHeight(tracks[currentTrack].length);
-
-    ctx.fillStyle = "#111";
-    ctx.fillRect(finishX, y - 100, 8, 100);
-
-    const size = 18;
-
-    for (let row = 0; row < 5; row++) {
-        for (let col = 0; col < 4; col++) {
-            ctx.fillStyle = (row + col) % 2 === 0 ? "#fff" : "#111";
-            ctx.fillRect(finishX - 28 + col * size, y - 100 + row * size, size, size);
-        }
-    }
-
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 18px Arial";
-    ctx.fillText("ARRIVÉE", finishX - 40, y - 110);
+  const x=currentTrack.length-cameraX;
+  if(x < -50||x>W+50)return;
+  const y=groundHeight(currentTrack.length);
+  ctx.fillStyle="#111";
+  ctx.fillRect(x,y-130,8,130);
+  ctx.fillRect(x-35,y-130,80,10);
+  for(let i=0;i<4;i++) for(let j=0;j<4;j++) {
+    ctx.fillStyle=(i+j)%2?"#fff":"#111";
+    ctx.fillRect(x-32+j*18,y-125+i*12,18,12);
+  }
 }
 
 function drawStartLine() {
-    if (cameraX > 250) return;
-
-    const x = 180 - cameraX;
-    const y = terrainHeight(180);
-
-    ctx.fillStyle = "#111";
-    ctx.fillRect(x, y - 80, 5, 80);
-
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(x - 20, y - 80, 40, 15);
-
-    ctx.fillStyle = "#111";
-    ctx.font = "bold 13px Arial";
-    ctx.fillText("DÉPART", x - 30, y - 90);
+  const x=120-cameraX;
+  if(x < -30||x>W+30)return;
+  ctx.strokeStyle="#fff";
+  ctx.lineWidth=4;
+  ctx.beginPath();
+  ctx.moveTo(x,groundY-30);
+  ctx.lineTo(x,H);
+  ctx.stroke();
 }
 
-// ==========================================
-// MOTOS EN COURSE
-// ==========================================
-
-function drawBike(x, y, angle, number, brand, color, isPlayer = false) {
-    const design = bikeBrands[brand] || bikeBrands.YAMAHA;
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-
-    const scale = isPlayer ? 1 : 0.85;
-    ctx.scale(scale, scale);
-
-    const wheelRotation = performance.now() * 0.008;
-
-    function wheel(wx, wy) {
-        ctx.save();
-        ctx.translate(wx, wy);
-
-        ctx.fillStyle = "#101010";
-        ctx.beginPath();
-        ctx.arc(0, 0, 19, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.save();
-        ctx.rotate(wheelRotation);
-
-        for (let i = 0; i < 24; i++) {
-            ctx.rotate(Math.PI / 12);
-            ctx.fillStyle = "#333";
-            ctx.fillRect(-2, -23, 4, 6);
-        }
-
-        ctx.strokeStyle = "#c5c5c5";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 14, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = "#999";
-        ctx.lineWidth = 1;
-
-        for (let i = 0; i < 12; i++) {
-            ctx.rotate(Math.PI / 6);
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.lineTo(0, -13);
-            ctx.stroke();
-        }
-
-        ctx.restore();
-
-        ctx.fillStyle = "#777";
-        ctx.beginPath();
-        ctx.arc(0, 0, 4, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.restore();
+function drawStands() {
+  for(let i=0;i<4;i++) {
+    const x=((i*370-cameraX*.55)%(W+400)+W+400)%(W+400)-100;
+    ctx.fillStyle="#3a4141";
+    ctx.fillRect(x,groundY-100,150,25);
+    for(let j=0;j<8;j++) {
+      ctx.fillStyle=["#e33","#eee","#167cff","#222"][j%4];
+      ctx.fillRect(x+j*18,groundY-120-(j%2)*8,10,20);
     }
+  }
+}
 
-    wheel(-32, 13);
-    wheel(34, 13);
+// ======================================================
+// DESSIN DES MOTOS ET PILOTES
+// ======================================================
 
-    ctx.strokeStyle = "#999";
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(-32, 13);
-    ctx.lineTo(-8, -15);
-    ctx.lineTo(13, -13);
-    ctx.lineTo(34, 13);
-    ctx.lineTo(-5, -4);
-    ctx.closePath();
-    ctx.stroke();
+function drawBikeShape(c,x,y,scale,color,number,suit,helmet,angle,isOpponent=false,decoId="deco-free") {
+  c.save();
+  c.translate(x,y);
+  c.rotate(angle);
+  c.scale(scale,scale);
 
-    ctx.fillStyle = "#555";
-    ctx.fillRect(-9, -12, 28, 20);
+  const deco=getDeco(decoId);
+  const decoA=deco.a||"#b6ff00";
+  const decoB=deco.b||"#171717";
 
-    ctx.strokeStyle = "#bbb";
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(-7, -13);
-    ctx.quadraticCurveTo(-20, -27, -29, -23);
-    ctx.stroke();
+  // Roues
+  c.strokeStyle="#111";
+  c.lineWidth=6;
+  c.beginPath();c.arc(-35,0,17,0,Math.PI*2);c.stroke();
+  c.beginPath();c.arc(40,0,17,0,Math.PI*2);c.stroke();
+  c.strokeStyle="#bbb";c.lineWidth=2;
+  c.beginPath();c.arc(-35,0,11,0,Math.PI*2);c.stroke();
+  c.beginPath();c.arc(40,0,11,0,Math.PI*2);c.stroke();
 
-    ctx.strokeStyle = "#ccc";
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(13, -17);
-    ctx.lineTo(34, 13);
-    ctx.stroke();
+  // Cadre
+  c.strokeStyle="#d4d4d4";c.lineWidth=5;
+  c.beginPath();
+  c.moveTo(-35,0);c.lineTo(-5,-28);c.lineTo(40,0);
+  c.lineTo(0,0);c.lineTo(-35,0);
+  c.stroke();
 
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(-13, -23);
-    ctx.lineTo(-4, -33);
-    ctx.lineTo(13, -30);
-    ctx.lineTo(24, -16);
-    ctx.lineTo(15, -9);
-    ctx.lineTo(-8, -10);
-    ctx.closePath();
-    ctx.fill();
+  // Fourche
+  c.strokeStyle="#ddd";c.lineWidth=4;
+  c.beginPath();c.moveTo(22,-30);c.lineTo(40,0);c.stroke();
 
-    ctx.fillStyle = design.secondary;
-    ctx.beginPath();
-    ctx.moveTo(-10, -25);
-    ctx.lineTo(9, -27);
-    ctx.lineTo(17, -19);
-    ctx.lineTo(-5, -17);
-    ctx.closePath();
-    ctx.fill();
+  // Carénage principal
+  c.fillStyle=color;
+  c.beginPath();
+  c.moveTo(-15,-35);c.lineTo(18,-38);c.lineTo(38,-24);
+  c.lineTo(12,-18);c.lineTo(-18,-18);c.closePath();c.fill();
 
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(-43, -4);
-    ctx.lineTo(-34, -18);
-    ctx.lineTo(-16, -24);
-    ctx.lineTo(-22, -15);
-    ctx.closePath();
-    ctx.fill();
+  // Graphisme du kit déco
+  c.fillStyle=decoA;
+  c.beginPath();
+  c.moveTo(-12,-34);c.lineTo(18,-36);c.lineTo(34,-25);
+  c.lineTo(10,-27);c.lineTo(-8,-24);c.closePath();c.fill();
 
-    ctx.beginPath();
-    ctx.moveTo(23, -15);
-    ctx.lineTo(43, -10);
-    ctx.lineTo(49, -5);
-    ctx.lineTo(31, -8);
-    ctx.closePath();
-    ctx.fill();
+  c.fillStyle=decoB;
+  c.beginPath();
+  c.moveTo(5,-35);c.lineTo(18,-36);c.lineTo(34,-25);
+  c.lineTo(14,-28);c.closePath();c.fill();
 
-    ctx.fillStyle = "#151515";
-    ctx.beginPath();
-    ctx.moveTo(-22, -27);
-    ctx.lineTo(-10, -35);
-    ctx.lineTo(13, -31);
-    ctx.lineTo(17, -26);
-    ctx.closePath();
-    ctx.fill();
+  c.strokeStyle=decoA;
+  c.lineWidth=3;
+  c.beginPath();c.moveTo(-23,-24);c.lineTo(-35,-29);c.stroke();
 
-    // Équipement du joueur.
-    const suitColor = isPlayer ? colors[bike.suit] : "#252525";
-    const bootColor = isPlayer ? colors[bike.boots] : "#ddd";
-    const gloveColor = isPlayer ? colors[bike.gloves] : "#222";
-    const helmetColor = isPlayer ? colors[bike.helmet] : "#eee";
-    const gogglesColor = isPlayer ? colors[bike.goggles] : "#111";
+  // Plaque latérale
+  c.fillStyle=decoB;
+  c.beginPath();
+  c.moveTo(-35,-29);c.lineTo(-10,-39);c.lineTo(-15,-20);c.lineTo(-35,-18);c.fill();
 
-    ctx.strokeStyle = suitColor;
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(-5, -26);
-    ctx.lineTo(-3, -9);
-    ctx.lineTo(10, -5);
-    ctx.stroke();
+  // Selle et guidon
+  c.fillStyle="#171717";
+  c.fillRect(-18,-43,35,7);
+  c.strokeStyle="#171717";c.lineWidth=4;
+  c.beginPath();c.moveTo(20,-38);c.lineTo(37,-48);c.stroke();
 
-    ctx.fillStyle = bootColor;
-    ctx.fillRect(4, -9, 12, 6);
+  // Numéro
+  c.fillStyle="#fff";
+  c.fillRect(-8,-34,19,13);
+  c.fillStyle="#111";
+  c.font="bold 10px Arial";
+  c.textAlign="center";
+  c.fillText(String(number),1,-24);
 
-    ctx.strokeStyle = suitColor;
-    ctx.lineWidth = 12;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(-2, -31);
-    ctx.lineTo(9, -47);
-    ctx.stroke();
+  // Pilote
+  c.strokeStyle=COLORS[suit]||"#111";
+  c.lineWidth=12;
+  c.lineCap="round";
+  c.beginPath();c.moveTo(-5,-42);c.lineTo(0,-68);c.lineTo(25,-48);c.stroke();
 
-    ctx.strokeStyle = suitColor;
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(7, -44);
-    ctx.lineTo(23, -34);
-    ctx.stroke();
+  // Bras
+  c.strokeStyle=COLORS[suit]||"#111";
+  c.lineWidth=7;
+  c.beginPath();c.moveTo(0,-65);c.lineTo(30,-48);c.stroke();
 
-    ctx.fillStyle = gloveColor;
-    ctx.beginPath();
-    ctx.arc(24, -34, 4, 0, Math.PI * 2);
-    ctx.fill();
+  // Jambes
+  c.strokeStyle=COLORS[isOpponent?"NOIR":bike.boots]||"#111";
+  c.lineWidth=8;
+  c.beginPath();c.moveTo(-5,-43);c.lineTo(-20,-17);c.stroke();
+  c.beginPath();c.moveTo(4,-43);c.lineTo(20,-16);c.stroke();
 
-    if (isPlayer && bike.leatt) {
-        ctx.strokeStyle = "#111";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(7, -40, 8, 0, Math.PI);
-        ctx.stroke();
-    }
+  // Casque
+  c.fillStyle=COLORS[helmet]||"#111";
+  c.beginPath();c.arc(-1,-76,14,0,Math.PI*2);c.fill();
+  c.fillStyle="#222";
+  c.fillRect(4,-77,14,5);
 
-    ctx.fillStyle = helmetColor;
-    ctx.beginPath();
-    ctx.arc(8, -54, 10, 0, Math.PI * 2);
-    ctx.fill();
+  // Leatt Brace
+  if(!isOpponent&&bike.leatt) {
+    c.strokeStyle="#eee";
+    c.lineWidth=4;
+    c.beginPath();c.arc(-2,-62,9,0,Math.PI);c.stroke();
+  }
 
-    ctx.fillStyle = gogglesColor;
-    ctx.fillRect(13, -55, 9, 4);
-
-    ctx.fillStyle = design.dark;
-    ctx.font = "bold 9px Arial";
-    ctx.fillText(number, -4, -16);
-
-    ctx.restore();
+  c.restore();
 }
 
 function drawOpponents() {
-    opponents.forEach(opponent => {
-        const x = W * 0.42 + opponent.distance - cameraX;
-
-        if (x < -100 || x > W + 100) return;
-
-        const y = terrainHeight(opponent.distance) - 25;
-
-        drawBike(
-            x,
-            y,
-            opponent.angle,
-            "03",
-            opponent.brand,
-            opponent.color,
-            false
-        );
-    });
+  opponents.forEach(op=>{
+    const x=op.distance-cameraX;
+    if(x < -100||x>W+100)return;
+    const y=groundHeight(op.distance)-25;
+    drawBikeShape(ctx,x,y,.85,op.color,Math.floor(op.distance)%99+1,"NOIR","NOIR",0,true,"deco-free");
+  });
 }
 
-function drawDust() {
-    if (bike.speed < 100 || bike.crashed) return;
-
-    for (let i = 0; i < 3; i++) {
-        const x = W * 0.42 - 35 - Math.random() * 25;
-        const y = bike.y + 10 + Math.random() * 12;
-
-        ctx.fillStyle = `rgba(190,150,105,${Math.random() * 0.25})`;
-        ctx.beginPath();
-        ctx.arc(x, y, 5 + Math.random() * 8, 0, Math.PI * 2);
-        ctx.fill();
-    }
+function drawPlayer() {
+  const x=bike.x-cameraX;
+  drawBikeShape(ctx,x,bike.y,1,bike.color,bike.number,bike.suit,bike.helmet,bike.angle,false,bike.deco);
 }
 
-// ==========================================
-// AFFICHAGE GLOBAL
-// ==========================================
-
-function drawWorld() {
-    drawBackground();
-    drawTerrain();
-    drawStartLine();
-    drawFinishLine();
-    drawOpponents();
-    drawDust();
-
-    const playerX = W * 0.42;
-
-    if (bike.crashed) {
-        ctx.save();
-        ctx.translate(playerX, bike.y);
-        ctx.rotate(bike.angle + 1.2);
-        drawBike(0, 0, 0, bike.number, bike.brand, bike.color, true);
-        ctx.restore();
-    } else if (
-        bike.invincible <= 0 ||
-        Math.floor(performance.now() / 100) % 2 === 0
-    ) {
-        drawBike(
-            playerX,
-            bike.y,
-            bike.angle,
-            bike.number,
-            bike.brand,
-            bike.color,
-            true
-        );
-    }
-
-    ctx.fillStyle = "#111b";
-    ctx.fillRect(W - 235, 15, 220, 35);
-
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 14px Arial";
-    ctx.fillText(tracks[currentTrack].name, W - 225, 38);
-
-    ctx.fillStyle = "#111b";
-    ctx.fillRect(15, 15, 175, 32);
-
-    ctx.fillStyle = bike.color;
-    ctx.font = "bold 14px Arial";
-    ctx.fillText(`${bike.brand} N°${bike.number}`, 25, 36);
+function drawDust(dt) {
+  dust.forEach(p=>{
+    p.x-=bike.speed*dt*.3;
+    p.life-=dt;
+    ctx.globalAlpha=Math.max(0,p.life*2);
+    ctx.fillStyle="#c8b49a";
+    ctx.beginPath();
+    ctx.arc(p.x-cameraX,p.y,p.size,0,Math.PI*2);
+    ctx.fill();
+  });
+  ctx.globalAlpha=1;
+  dust=dust.filter(p=>p.life>0);
 }
 
-// ==========================================
+function drawTrackName() {
+  ctx.fillStyle="rgba(0,0,0,.45)";
+  ctx.fillRect(W/2-145,12,290,32);
+  ctx.fillStyle="#fff";
+  ctx.font="bold 14px Arial";
+  ctx.textAlign="center";
+  ctx.fillText(currentTrack.name,W/2,33);
+}
+
+function drawWorld(dt) {
+  drawBackground();
+  drawStands();
+  drawTerrain();
+  drawStartLine();
+  drawFinishLine();
+  drawOpponents();
+  drawDust(dt);
+  drawPlayer();
+  drawTrackName();
+}
+
+// ======================================================
 // BOUCLE DE JEU
-// ==========================================
+// ======================================================
 
 function update(dt) {
-    if (countdown > 0) {
-        countdown -= dt;
+  if (messageTimer>0) {
+    messageTimer-=dt;
+    if(messageTimer<=0)$("race-message").textContent="";
+  }
 
-        const number = Math.ceil(countdown);
-        $("race-message").textContent = number > 0 ? number : "GO !";
-
-        if (countdown <= 0) {
-            $("race-message").textContent = "";
-        }
-        return;
-    }
-
-    raceTime += dt;
-
+  if (!startGo) {
+    updateStartGate(dt);
+  } else if (!raceFinished) {
+    raceTime+=dt;
     updateBike(dt);
     updateOpponents(dt);
     updateHUD();
-    updateEngineSound();
-
-    if (bike.x >= tracks[currentTrack].length) {
-        finishRace();
-    }
+    if (bike.x>=currentTrack.length) finishRace();
+  }
 }
 
-function loop(timestamp) {
-    if (!running) return;
-
-    const dt = Math.min((timestamp - lastTime) / 1000, 0.035);
-    lastTime = timestamp;
-
-    update(dt);
-    drawWorld();
-
-    if (running) {
-        requestAnimationFrame(loop);
-    }
+function loop(now) {
+  if (!running)return;
+  const dt=Math.min(.033,(now-lastTime)/1000||.016);
+  lastTime=now;
+  raceAnimation+=dt;
+  update(dt);
+  drawWorld(dt);
+  if(running)requestAnimationFrame(loop);
 }
 
-// ==========================================
+// ======================================================
+// COMMANDES CLAVIER
+// ======================================================
+
+function setKey(e,down) {
+  const key=e.key.toLowerCase();
+  if(["arrowup","arrowdown","arrowleft","arrowright"," ","z","q","s","d"].includes(key))e.preventDefault();
+
+  if(key==="arrowup"||key==="z")input.gas=down;
+  if(key==="arrowdown"||key==="s")input.brake=down;
+  if(key==="arrowleft"||key==="q")input.left=down;
+  if(key==="arrowright"||key==="d")input.right=down;
+  if(key===" ")input.jump=down;
+}
+window.addEventListener("keydown",e=>setKey(e,true));
+window.addEventListener("keyup",e=>setKey(e,false));
+window.addEventListener("blur",()=>Object.keys(input).forEach(k=>input[k]=false));
+
+// ======================================================
+// COMMANDES TACTILES
+// ======================================================
+
+function bindHold(id,key) {
+  const el=$(id);
+  if(!el)return;
+  const on=e=>{e.preventDefault();input[key]=true;};
+  const off=e=>{e.preventDefault();input[key]=false;};
+  el.addEventListener("pointerdown",on);
+  el.addEventListener("pointerup",off);
+  el.addEventListener("pointercancel",off);
+  el.addEventListener("pointerleave",off);
+}
+
+bindHold("accelerate","gas");
+bindHold("brake","brake");
+bindHold("lean-left","left");
+bindHold("lean-right","right");
+bindHold("jump","jump");
+
+// ======================================================
 // MENU ANIMÉ
-// ==========================================
+// ======================================================
 
-function drawMenuBackground() {
-    if (!menu.classList.contains("hidden")) {
-        drawBackground();
-        drawTerrain();
+function menuAnimation(now) {
+  if(running)return;
+  const dt=Math.min(.04,(now-lastTime)/1000||.016);
+  lastTime=now;
 
-        drawBike(
-            W * 0.45,
-            terrainHeight(cameraX + W * 0.45) - 25,
-            0,
-            bike.number,
-            bike.brand,
-            bike.color,
-            true
-        );
+  ctx.clearRect(0,0,W,H);
+  const sky=ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,"#182d39");
+  sky.addColorStop(1,"#4c6a4c");
+  ctx.fillStyle=sky;
+  ctx.fillRect(0,0,W,H);
 
-        const brands = Object.keys(bikeBrands);
-        ctx.font = "bold 13px Arial";
+  ctx.fillStyle="#293c2d";
+  ctx.beginPath();
+  ctx.moveTo(0,H*.72);
+  for(let x=0;x<=W;x+=15)ctx.lineTo(x,H*.65+Math.sin(x*.008+now*.0002)*35);
+  ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
 
-        brands.forEach((brand, index) => {
-            const x = 20 + index * 110;
+  ctx.strokeStyle="#b6ff00";
+  ctx.lineWidth=4;
+  ctx.beginPath();
+  ctx.moveTo(0,H*.75);
+  for(let x=0;x<=W;x+=10)ctx.lineTo(x,H*.75+Math.sin(x*.01+now*.0004)*8);
+  ctx.stroke();
 
-            ctx.fillStyle = bikeBrands[brand].color;
-            ctx.fillRect(x, H - 42, 100, 25);
-
-            ctx.fillStyle = "#fff";
-            ctx.fillText(brand, x + 10, H - 25);
-        });
-    }
-
-    requestAnimationFrame(drawMenuBackground);
+  drawBikeShape(ctx,W*.5,H*.68,1.4,bike.color,bike.number,bike.suit,bike.helmet,Math.sin(now*.001)*.04,false,bike.deco);
+  requestAnimationFrame(menuAnimation);
 }
 
-requestAnimationFrame(drawMenuBackground);
+// ======================================================
+// ORIENTATION ET APPLICATION
+// ======================================================
 
-// ==========================================
-// MODE PAYSAGE
-// ==========================================
-
-async function activateLandscape() {
-    try {
-        if (screen.orientation && screen.orientation.lock) {
-            await screen.orientation.lock("landscape");
-        }
-    } catch (error) {
-        console.log("Orientation paysage à activer manuellement.");
+async function lockLandscape() {
+  try {
+    if(screen.orientation&&screen.orientation.lock) {
+      await screen.orientation.lock("landscape");
     }
+  } catch(e) {
+    // Certains navigateurs refusent le verrouillage automatique.
+  }
 }
 
-activateLandscape();
+document.addEventListener("click",lockLandscape,{once:true});
+window.addEventListener("orientationchange",resize);
 
-window.addEventListener("orientationchange", () => {
-    setTimeout(resize, 250);
-});
-
-// ==========================================
-// INSTALLATION PWA
-// ==========================================
+// ======================================================
+// APPLICATION ET CACHE
+// ======================================================
 
 if ("serviceWorker" in navigator) {
-    window.addEventListener("load", async () => {
-        try {
-            await navigator.serviceWorker.register("./service-worker.js");
-            console.log("MX RACING : application activée !");
-        } catch (error) {
-            console.error("Erreur d'activation de l'application :", error);
-        }
-    });
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("./service-worker.js")
+      .catch(err=>console.log("Service worker:",err));
+  });
 }
 
-// ==========================================
+// ======================================================
 // INITIALISATION
-// ==========================================
+// ======================================================
+
+function loadGarageFromSave() {
+  const ownedBike=shopItems.find(item=>
+    item.category==="bikes"&&owns(item.id)
+  ) || shopItems[0];
+
+  bike.brand=ownedBike.brand;
+  bike.model=ownedBike.model;
+  bike.deco=owns(saveData.selectedDeco)?saveData.selectedDeco:"deco-free";
+
+  $("bike-brand").value=bike.brand;
+  $("bike-model").value=bike.model;
+  $("deco-kit").value=bike.deco;
+  $("bike-color").value=bike.color;
+  $("bike-number").value=bike.number;
+  $("helmet").value=bike.helmet;
+  $("goggles").value=bike.goggles;
+  $("gloves").value=bike.gloves;
+  $("suit").value=bike.suit;
+  $("boots").value=bike.boots;
+  $("leatt-brace").checked=bike.leatt;
+}
 
 buildTrackSelector();
+loadGarageFromSave();
+populateDecoSelect();
 updateGarageSummary();
-showScreen(menu);
+updateCareerScreen();
+updateStatsScreen();
+updateChampionshipScreen();
+updateWallets();
+renderShop("bikes");
+showScreen("main-menu");
+requestAnimationFrame(menuAnimation);

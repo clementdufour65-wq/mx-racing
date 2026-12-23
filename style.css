@@ -1,496 +1,590 @@
 * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-tap-highlight-color: transparent;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html, body {
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    background: #101010;
-    color: white;
-    font-family: Arial, sans-serif;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #101010;
+  color: #fff;
+  font-family: Arial, Helvetica, sans-serif;
+  touch-action: none;
 }
 
 #game-container {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100dvh;
-    overflow: hidden;
-    background: #82c9ed;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #101010;
 }
 
-canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
+#game {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
+
+.hidden { display: none !important; }
 
 .screen {
-    position: absolute;
-    inset: 0;
-    z-index: 10;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    background: linear-gradient(145deg, #101010f5, #292929f5);
-    text-align: center;
-    padding: 15px;
-    overflow-y: auto;
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow-y: auto;
+  padding: 20px;
+  background: linear-gradient(135deg, rgba(0,0,0,.92), rgba(8,15,8,.88));
 }
 
-.hidden {
-    display: none !important;
+.menu-content {
+  width: min(520px, 100%);
+  text-align: center;
 }
 
-.screen h1 {
-    font-size: clamp(38px, 10vh, 85px);
-    font-weight: 1000;
-    font-style: italic;
-    color: #b6ff00;
-    letter-spacing: 5px;
-    text-shadow: 5px 5px #000;
+.version {
+  display: inline-block;
+  color: #b6ff00;
+  border: 1px solid #b6ff00;
+  padding: 6px 15px;
+  letter-spacing: 4px;
+  font-size: 12px;
+  font-weight: 900;
+  margin-bottom: 12px;
 }
 
-.screen h2 {
-    color: #b6ff00;
-    font-size: clamp(25px, 6vh, 42px);
-    font-style: italic;
+h1 {
+  font-size: clamp(48px, 10vw, 82px);
+  line-height: .9;
+  font-weight: 1000;
+  font-style: italic;
+  letter-spacing: -5px;
+  text-shadow: 0 5px 25px #000;
 }
+
+h1 span, h2 span { color: #b6ff00; }
 
 .subtitle {
-    letter-spacing: 4px;
-    color: #ddd;
-    margin-bottom: 12px;
-    font-size: 13px;
+  margin: 12px 0 25px;
+  color: #aaa;
+  font-weight: bold;
+  letter-spacing: 5px;
+  font-size: 12px;
+}
+
+.menu-panel, .panel {
+  width: min(760px, 100%);
+  max-height: 94%;
+  overflow-y: auto;
+  padding: 25px;
+  background: rgba(15,18,15,.96);
+  border: 1px solid #424b35;
+  border-top: 3px solid #b6ff00;
+  box-shadow: 0 15px 50px #000;
+  text-align: center;
+}
+
+.menu-panel {
+  width: 100%;
+  padding: 22px;
+}
+
+.panel h2 {
+  font-size: clamp(27px, 5vw, 42px);
+  font-style: italic;
+  margin-bottom: 18px;
+}
+
+label {
+  display: block;
+  text-align: left;
+  color: #b6ff00;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  margin: 12px 0 6px;
+}
+
+select, input[type="number"] {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px;
+  border: 1px solid #555;
+  background: #202420;
+  color: white;
+  font-size: 14px;
+  font-weight: bold;
+  outline: none;
+}
+
+input[type="color"] {
+  width: 100%;
+  height: 42px;
+  border: 1px solid #555;
+  background: #202420;
+  padding: 3px;
 }
 
 button {
-    border: 2px solid white;
-    background: #b6ff00;
-    color: #111;
-    padding: 10px 24px;
-    min-width: 150px;
-    font-size: 15px;
-    font-weight: 900;
-    font-style: italic;
-    cursor: pointer;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 10px;
+  padding: 12px 16px;
+  border: 0;
+  background: #b6ff00;
+  color: #101010;
+  font-weight: 1000;
+  font-size: 14px;
+  font-style: italic;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: .15s;
 }
 
 button:active {
-    transform: scale(0.96);
-    background: white;
+  transform: scale(.97);
+  filter: brightness(.8);
 }
 
-/* MENU ET CHOIX DU CIRCUIT */
-
-.track-selector {
-    width: min(360px, 90%);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin: 4px 0 8px;
-    text-align: left;
+button.secondary {
+  background: #252a25;
+  border: 1px solid #59634e;
+  color: white;
 }
 
-.track-selector label {
-    color: #b6ff00;
-    font-size: 11px;
-    font-weight: 900;
-    letter-spacing: 2px;
-}
-
-.track-selector select {
-    width: 100%;
-    height: 40px;
-    padding: 7px 10px;
-    background: #292929;
-    color: white;
-    border: 1px solid #b6ff00;
-    border-radius: 3px;
-    font-weight: bold;
-    font-size: 13px;
-}
+button.secondary:active { background: #3a4434; }
 
 #track-description {
-    min-height: 16px;
-    color: #ccc;
-    font-size: 11px;
-    text-align: center;
+  min-height: 30px;
+  margin: 8px 0 12px;
+  color: #aaa;
+  font-size: 12px;
 }
 
-/* GARAGE */
-
-#garage-screen {
-    justify-content: flex-start;
-    gap: 10px;
-    padding: 12px 20px;
-    background:
-        radial-gradient(circle at 20% 20%, #303b19 0, transparent 35%),
-        linear-gradient(145deg, #101010, #202020);
+.footer {
+  margin-top: 18px;
+  color: #777;
+  font-size: 10px;
+  letter-spacing: 3px;
 }
 
-.garage-header h2 {
-    font-size: clamp(24px, 5vh, 38px);
-    color: #b6ff00;
-    font-style: italic;
-    letter-spacing: 2px;
+.wide-panel { width: min(1000px, 100%); }
+
+.wallet {
+  display: inline-block;
+  margin: 0 auto 12px;
+  padding: 9px 16px;
+  background: #202820;
+  border: 1px solid #52613f;
+  color: #bbb;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 1px;
 }
 
-.garage-header p {
-    color: #aaa;
-    font-size: 11px;
-    letter-spacing: 3px;
-    margin-top: 3px;
+.wallet strong {
+  color: #b6ff00;
+  font-size: 17px;
+  margin-left: 6px;
 }
+
+.menu-wallet { margin-bottom: 12px; }
 
 .garage-layout {
-    width: min(1150px, 100%);
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
-    gap: 14px;
-    min-height: 0;
-    flex: 1;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 20px;
+  text-align: left;
 }
 
-.preview-panel,
-.custom-panel {
-    background: #171717;
-    border: 1px solid #444;
-    border-top: 3px solid #b6ff00;
-    border-radius: 8px;
-    padding: 12px;
-    min-height: 0;
-}
-
-.preview-panel {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-}
-
-.preview-title {
-    color: #b6ff00;
-    font-size: 13px;
-    font-weight: 900;
-    letter-spacing: 2px;
-    margin-bottom: 10px;
+.preview-wrap {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  background: linear-gradient(#293b47, #161c1d);
+  border: 1px solid #4d5946;
 }
 
 #garage-preview {
-    width: 100%;
-    height: auto;
-    max-height: 340px;
-    object-fit: contain;
-    border-radius: 5px;
-    background: linear-gradient(#85b9d1 0%, #c4d2c8 65%, #805a3b 66%, #4b3426 100%);
+  width: 100%;
+  display: block;
 }
+
+.preview-label {
+  padding: 9px;
+  text-align: center;
+  color: #b6ff00;
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.garage-controls { min-width: 0; }
 
 #garage-summary {
-    color: #b6ff00;
-    font-weight: 900;
-    font-size: 13px;
-    letter-spacing: 1px;
-    margin-top: 10px;
+  margin: -8px 0 16px;
+  color: #aaa;
+  font-size: 13px;
 }
 
-.custom-panel {
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    text-align: left;
+.check-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
 }
 
-.custom-section {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px 10px;
-    align-items: center;
+.check-label input { accent-color: #b6ff00; }
+
+.shop-intro {
+  color: #aaa;
+  font-size: 13px;
+  margin: 8px 0 15px;
 }
 
-.custom-section h3 {
-    grid-column: 1 / -1;
-    color: #b6ff00;
-    font-size: 13px;
-    border-bottom: 1px solid #444;
-    padding-bottom: 6px;
-    margin-bottom: 2px;
+.shop-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 10px 0 16px;
 }
 
-.custom-section label {
-    color: #bbb;
-    font-size: 10px;
-    font-weight: 900;
+.shop-tabs button {
+  margin: 0;
+  padding: 10px 4px;
+  min-height: 42px;
+  font-size: 11px;
 }
 
-.custom-section select,
-.custom-section input[type="color"] {
-    width: 100%;
-    min-width: 0;
-    height: 32px;
-    padding: 5px 8px;
-    background: #292929;
-    color: white;
-    border: 1px solid #666;
-    border-radius: 3px;
-    font-size: 12px;
-    font-weight: bold;
+.shop-tabs button:not(.active) {
+  background: #252a25;
+  color: white;
+  border: 1px solid #59634e;
 }
 
-.custom-section input[type="color"] {
-    padding: 2px;
-    cursor: pointer;
+.shop-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  text-align: left;
 }
 
-.check-option {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    background: #252525;
-    padding: 9px;
-    border: 1px solid #555;
-    border-radius: 4px;
-    color: #b6ff00 !important;
+.shop-item {
+  min-width: 0;
+  padding: 14px;
+  background: #202620;
+  border: 1px solid #3c4937;
 }
 
-.check-option input {
-    width: 18px;
-    height: 18px;
-    accent-color: #b6ff00;
+.shop-item h3 {
+  color: #b6ff00;
+  font-size: 15px;
+  margin-bottom: 7px;
 }
 
-.garage-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    margin-top: auto;
+.shop-item p {
+  color: #bbb;
+  font-size: 12px;
+  line-height: 1.5;
+  min-height: 36px;
 }
 
-.garage-actions button {
-    width: 100%;
-    padding: 10px;
-    font-size: 12px;
+.shop-item .price {
+  color: #fff;
+  font-weight: 900;
+  margin-top: 10px;
 }
 
-.secondary-button {
-    background: #292929;
-    color: white;
-    border-color: #777;
+.shop-item button {
+  min-height: 38px;
+  padding: 8px;
+  font-size: 11px;
 }
 
-/* CHAMPIONNAT ET RÉSULTATS */
-
-#championship-info,
-#result-content {
-    line-height: 1.6;
-    font-weight: bold;
-    max-width: 650px;
-    width: 100%;
-    font-size: 13px;
+.shop-item button.owned {
+  background: #303830;
+  color: #b6ff00;
+  border: 1px solid #647052;
 }
 
-#championship-info {
-    max-height: 45vh;
-    overflow-y: auto;
-    padding: 8px;
-    background: #171717;
-    border: 1px solid #444;
+.kit-swatch {
+  height: 48px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(255,255,255,.25);
+  background: linear-gradient(120deg, var(--kit-a), var(--kit-b) 50%, #171717 51%);
 }
 
-#result-content {
-    max-height: 50vh;
-    overflow-y: auto;
+#career-info, #career-rewards, #championship-info, #stats-content, #result-content {
+  margin: 15px 0;
+  line-height: 1.7;
+  color: #ddd;
+  font-size: 14px;
 }
 
-#result-content h3 {
-    color: #b6ff00;
-    margin: 10px 0 5px;
+.data-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+  margin: 16px 0;
 }
 
-/* HUD */
+.data-card {
+  background: #202620;
+  border: 1px solid #3c4937;
+  padding: 12px;
+}
+
+.data-card strong {
+  display: block;
+  color: #b6ff00;
+  font-size: 24px;
+}
+
+.data-card small {
+  color: #aaa;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+#podium-content {
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  gap: 8px;
+  min-height: 160px;
+  margin: 15px 0;
+}
+
+.podium-place {
+  width: 30%;
+  max-width: 180px;
+  padding: 12px 5px;
+  background: #242a24;
+  border: 1px solid #66705e;
+  text-align: center;
+}
+
+.podium-place.first { min-height: 145px; border-color: #b6ff00; }
+.podium-place.second { min-height: 115px; }
+.podium-place.third { min-height: 95px; }
+
+.podium-place strong {
+  display: block;
+  color: #b6ff00;
+  font-size: 23px;
+}
+
+.podium-place span {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.podium-place small { color: #aaa; font-size: 10px; }
 
 #hud {
-    position: absolute;
-    top: max(8px, env(safe-area-inset-top));
-    left: max(8px, env(safe-area-inset-left));
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    z-index: 3;
-    pointer-events: none;
+  position: absolute;
+  inset: 12px 12px auto;
+  z-index: 4;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
 }
 
-.hud-item {
-    padding: 7px 10px;
-    background: #111d;
-    border-left: 4px solid #b6ff00;
-    font-size: 12px;
-    font-weight: bold;
+.hud-left, .hud-right {
+  display: flex;
+  gap: 7px;
 }
 
-/* COMMANDES TACTILES */
-
-#controls {
-    position: absolute;
-    bottom: max(10px, env(safe-area-inset-bottom));
-    left: 0;
-    width: 100%;
-    padding: 0 max(12px, env(safe-area-inset-left));
-    display: flex;
-    justify-content: space-between;
-    align-items: end;
-    z-index: 4;
-    pointer-events: none;
+.hud-box {
+  min-width: 65px;
+  padding: 7px 10px;
+  background: rgba(0,0,0,.7);
+  border-left: 3px solid #b6ff00;
+  text-align: center;
 }
 
-.control-side {
-    display: flex;
-    gap: 8px;
-    align-items: end;
-    pointer-events: auto;
+.hud-box span {
+  display: block;
+  font-size: 19px;
+  font-weight: 1000;
+  color: #b6ff00;
+  font-variant-numeric: tabular-nums;
 }
 
-#controls button {
-    min-width: 0;
-    width: clamp(58px, 10vw, 90px);
-    height: clamp(48px, 13vh, 72px);
-    padding: 5px;
-    border-radius: 12px;
-    background: #111d;
-    color: white;
-    border: 2px solid white;
-    font-size: 13px;
-    touch-action: none;
+.hud-box small {
+  display: block;
+  margin-top: 2px;
+  color: #ccc;
+  font-size: 8px;
+  letter-spacing: 1px;
 }
 
-#controls button:active {
-    background: #b6ff00;
-    color: black;
+#start-gate {
+  position: absolute;
+  z-index: 7;
+  top: 20%;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 210px;
+  padding: 15px 20px;
+  background: rgba(0,0,0,.82);
+  border: 1px solid #65705d;
+  text-align: center;
+  pointer-events: none;
+}
+
+.gate-label {
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  margin-bottom: 12px;
+}
+
+#gate-lights {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+}
+
+.gate-light {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #3b1111;
+  border: 2px solid #777;
+}
+
+.gate-light.active {
+  background: #ff2020;
+  box-shadow: 0 0 15px #f00;
+}
+
+.gate-light.green {
+  background: #b6ff00;
+  box-shadow: 0 0 18px #b6ff00;
+}
+
+#gate-countdown {
+  margin-top: 10px;
+  font-size: 32px;
+  color: #b6ff00;
+  font-weight: 1000;
 }
 
 #race-message {
-    position: absolute;
-    top: 35%;
-    width: 100%;
-    text-align: center;
-    font-size: clamp(35px, 9vh, 75px);
-    font-weight: 1000;
-    font-style: italic;
-    color: #b6ff00;
-    text-shadow: 4px 4px black;
-    z-index: 5;
-    pointer-events: none;
+  position: absolute;
+  z-index: 5;
+  top: 35%;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  color: #b6ff00;
+  font-size: clamp(25px, 6vw, 55px);
+  font-weight: 1000;
+  font-style: italic;
+  text-shadow: 0 4px 10px #000;
+  pointer-events: none;
 }
 
-/* ÉCRAN PAYSAGE */
-
-@media (orientation: landscape) {
-    .screen {
-        gap: 5px;
-    }
-
-    .screen h1 {
-        font-size: 12vh;
-    }
-
-    .screen h2 {
-        font-size: 6vh;
-    }
+#touch-controls {
+  position: absolute;
+  z-index: 5;
+  inset: auto 0 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  padding: 0 14px;
+  pointer-events: none;
 }
 
-/* TÉLÉPHONE */
+.touch-left, .touch-right {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+#touch-controls button {
+  width: 62px;
+  height: 58px;
+  min-height: 58px;
+  margin: 0;
+  padding: 5px;
+  border: 1px solid rgba(255,255,255,.4);
+  background: rgba(0,0,0,.55);
+  color: white;
+  font-size: 17px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+#touch-controls #accelerate {
+  height: 78px;
+  background: rgba(182,255,0,.8);
+  color: #111;
+}
+
+#touch-controls #jump { color: #b6ff00; }
+
+#touch-controls #brake {
+  font-size: 11px;
+  color: #ff7777;
+}
 
 @media (max-width: 700px) {
-    #garage-screen {
-        justify-content: flex-start;
-        padding: 7px;
-    }
-
-    .garage-header h2 {
-        font-size: 23px;
-    }
-
-    .garage-header p {
-        font-size: 9px;
-    }
-
-    .garage-layout {
-        grid-template-columns: 0.9fr 1.1fr;
-        gap: 7px;
-    }
-
-    .preview-panel,
-    .custom-panel {
-        padding: 7px;
-    }
-
-    .custom-section {
-        grid-template-columns: 1fr;
-        gap: 3px;
-    }
-
-    .custom-section h3 {
-        margin-top: 5px;
-    }
-
-    .custom-section select,
-    .custom-section input[type="color"] {
-        height: 28px;
-        margin-bottom: 3px;
-    }
-
-    .custom-section label {
-        font-size: 9px;
-    }
-
-    .garage-actions button {
-        min-width: 0;
-        padding: 8px 4px;
-        font-size: 10px;
-    }
-
-    #garage-summary {
-        font-size: 10px;
-    }
-
-    .track-selector {
-        width: min(330px, 90%);
-    }
-
-    .track-selector select {
-        height: 34px;
-    }
-
-    #championship-info,
-    #result-content {
-        font-size: 11px;
-    }
+  .screen { padding: 8px; }
+  .panel, .menu-panel { padding: 15px; }
+  .garage-layout { grid-template-columns: 1fr; gap: 8px; }
+  .preview-wrap { position: relative; }
+  #garage-preview { max-height: 190px; }
+  .garage-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 10px;
+  }
+  .garage-controls label { font-size: 9px; }
+  .garage-controls button, .garage-controls .check-label { grid-column: 1 / -1; }
+  .garage-controls select, .garage-controls input { min-height: 35px; }
+  h1 { letter-spacing: -3px; }
+  .hud-box { min-width: 48px; padding: 5px; }
+  .hud-box span { font-size: 13px; }
+  #touch-controls { bottom: 8px; padding: 0 8px; }
+  #touch-controls button { width: 49px; height: 48px; min-height: 48px; }
+  #touch-controls #accelerate { height: 65px; }
+  .shop-items { grid-template-columns: 1fr 1fr; gap: 7px; }
+  .shop-item { padding: 9px; }
+  .shop-item h3 { font-size: 12px; }
+  .shop-item p { font-size: 10px; }
+  .shop-tabs { gap: 5px; }
+  .shop-tabs button { font-size: 9px; }
 }
 
 @media (orientation: portrait) {
-    #game-container::after {
-        content: "TOURNE TON TÉLÉPHONE EN MODE PAYSAGE";
-        position: absolute;
-        inset: 0;
-        z-index: 20;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        padding: 25px;
-        background: #101010;
-        color: #b6ff00;
-        font-size: 22px;
-        font-weight: 900;
-    }
+  #game-container::after {
+    content: "TOURNE TON TÉLÉPHONE EN MODE PAYSAGE";
+    position: absolute;
+    z-index: 100;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    background: #101010;
+    color: #b6ff00;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 1000;
+    letter-spacing: 2px;
+  }
 }
