@@ -502,8 +502,7 @@ function drawGaragePreview() {
   pctx.fillRect(0,245,w,85);
   pctx.fillStyle = "#b6ff00";
   pctx.fillRect(0,245,w,3);
-  drawBikeShape(pctx,300,215,1.35,bike.color,bike.number,bike.suit,bike.helmet,0,false);
-  pctx.fillStyle = "#fff";
+drawBikeShape(pctx,300,215,1.35,bike.color,bike.number,bike.suit,bike.helmet,0,false,bike.deco);  pctx.fillStyle = "#fff";
   pctx.font = "bold 20px Arial";
   pctx.fillText(`${bike.brand} ${bike.model}`,20,30);
   pctx.font = "bold 13px Arial";
@@ -511,7 +510,7 @@ function drawGaragePreview() {
   pctx.fillText(getDecoName(bike.deco),20,52);
 }
 
-document.querySelectorAll("#garage-screen select, #garage-screen input").forEach(el=>{
+document.querySelectorAll("#garage-screen select:not(#deco-kit), #garage-screen input").forEach(el=>{
   el.addEventListener("input",updateGarageSummary);
   el.addEventListener("change",updateGarageSummary);
 });
@@ -667,12 +666,48 @@ function startRace() {
   bike.invincible=0;
   bike.y=groundHeight(bike.x)-25;
 
-  const names=["ALEX","MATEO","LUCAS"];
-  const colors=["#1687ff","#ed2424","#ff7200"];
-  opponents=names.map((name,i)=>({
-    name,color:colors[i],brand:["YAMAHA","HONDA","KTM"][i],
-    distance:80+i*55,speed:0,maxSpeed:650+Math.random()*100,
-    angle:0,y:0
+  // ==========================================
+  // MX RACING 7.2 - ADVERSAIRES IA INTELLIGENTS
+  // ==========================================
+
+  const names = ["ALEX", "MATEO", "LUCAS"];
+  const colors = ["#1687ff", "#ed2424", "#ff7200"];
+
+  const difficulty = {
+    "FACILE": 0.91,
+    "MOYEN": 0.98,
+    "DIFFICILE": 1.04,
+    "EXPERT": 1.09
+  };
+
+  const level = difficulty[currentTrack.difficulty] || 1;
+
+  opponents = names.map((name, i) => ({
+    name,
+    color: colors[i],
+    brand: ["YAMAHA", "HONDA", "KTM"][i],
+
+    distance: 80 + i * 55,
+    speed: 0,
+
+    skill: [0.96, 1.00, 1.04][i] * level,
+    aggression: [0.35, 0.90, 0.60][i],
+    consistency: [0.96, 0.84, 0.99][i],
+
+    maxSpeed: bike.maxSpeed * [0.94, 1.00, 1.04][i] * level,
+
+    angle: 0,
+    angularSpeed: 0,
+
+    y: groundHeight(80 + i * 55) - 25,
+    verticalSpeed: 0,
+    onGround: true,
+
+    jumpCooldown: 0,
+    airborne: 0,
+
+    reaction: Math.random() * 1.5,
+    variation: 0
   }));
 
   Object.keys(input).forEach(k=>input[k]=false);
@@ -860,11 +895,132 @@ function crash() {
 
 function updateOpponents(dt) {
   if (!startGo) return;
-  opponents.forEach((op,i)=>{
-    const target=op.maxSpeed*(.86+Math.sin(raceTime*.4+i)*.08);
-    op.speed+=(target-op.speed)*dt*.6;
-    op.distance+=op.speed*dt;
-    op.y=groundHeight(op.distance)-25;
+
+  opponents.forEach((op, i) => {
+
+    // ======================================
+    // INTELLIGENCE ET COMPORTEMENT
+    // ======================================
+
+    op.reaction -= dt;
+
+    if (op.reaction <= 0) {
+      op.variation = (Math.random() - 0.5) * (1 - op.consistency);
+      op.reaction = 0.8 + Math.random() * 1.4;
+    }
+
+    const playerGap = bike.x - op.distance;
+
+    let targetSpeed = op.maxSpeed * (
+      0.91 + op.variation + Math.sin(raceTime * 0.45 + i) * 0.025
+    );
+
+    // Les pilotes agressifs accélèrent davantage
+    if (playerGap > 250) {
+      targetSpeed *= 1 + op.aggression * 0.045;
+    }
+
+    // Ils défendent leur position lorsqu'ils sont devant
+    if (playerGap < -180) {
+      targetSpeed *= 0.97;
+    }
+
+    // Ils essaient de rester dans la course
+    if (playerGap > 500) {
+      targetSpeed *= 1.045;
+    }
+
+    // Limitation de vitesse
+    targetSpeed = Math.min(targetSpeed, op.maxSpeed * 1.06);
+
+    // ======================================
+    // GESTION DES BOSSES ET DES SAUTS
+    // ======================================
+
+    if (op.jumpCooldown > 0) {
+      op.jumpCooldown -= dt;
+    }
+
+    const launch = findLaunch(op.distance);
+
+    if (
+      op.onGround &&
+      launch &&
+      op.jumpCooldown <= 0
+    ) {
+      op.verticalSpeed = -Math.sqrt(
+        Math.max(launch.power || 1, 0.5) * 900
+      );
+
+      op.onGround = false;
+      op.airborne = 0;
+      op.jumpCooldown = 0.65;
+
+      // Les pilotes moins réguliers peuvent moins bien gérer les sauts
+      if (Math.random() > op.consistency) {
+        op.verticalSpeed *= 0.88;
+      }
+    }
+
+    // ======================================
+    // PHYSIQUE AÉRIENNE
+    // ======================================
+
+    if (!op.onGround) {
+      op.airborne += dt;
+
+      op.verticalSpeed += 900 * dt;
+      op.y += op.verticalSpeed * dt;
+
+      // Inclinaison de la moto en vol
+      op.angle += (op.verticalSpeed < 0 ? -0.75 : 0.65) * dt;
+
+      const ground = groundHeight(op.distance) - 25;
+
+      if (op.y >= ground && op.verticalSpeed > 0) {
+        op.y = ground;
+        op.verticalSpeed = 0;
+        op.onGround = true;
+        op.airborne = 0;
+      }
+    }
+
+    // ======================================
+    // ACCÉLÉRATION ET FREINAGE
+    // ======================================
+
+    let acceleration = 1.25;
+
+    if (!op.onGround) {
+      acceleration = 0.65;
+    }
+
+    const difference = targetSpeed - op.speed;
+
+    op.speed += difference * Math.min(1, dt * acceleration);
+
+    op.speed = Math.max(0, op.speed);
+
+    // ======================================
+    // PROGRESSION SUR LE CIRCUIT
+    // ======================================
+
+    op.distance += op.speed * dt;
+
+    // ======================================
+    // INCLINAISON SUR LE TERRAIN
+    // ======================================
+
+    if (op.onGround) {
+      const before = groundHeight(op.distance - 15);
+      const after = groundHeight(op.distance + 15);
+
+      const targetAngle = Math.atan2(after - before, 30);
+
+      op.angle += (targetAngle - op.angle) * Math.min(1, dt * 5);
+
+      op.y = groundHeight(op.distance) - 25;
+    }
   });
 }
 
@@ -1076,112 +1232,486 @@ function drawBikeShape(c,x,y,scale,color,number,suit,helmet,angle,isOpponent=fal
   const deco=getDeco(decoId);
   const decoA=deco.a||"#b6ff00";
   const decoB=deco.b||"#171717";
+  const riderColor=COLORS[isOpponent?"NOIR":suit]||"#171717";
+  const bootColor=COLORS[isOpponent?"NOIR":bike.boots]||"#171717";
+  const helmetColor=COLORS[isOpponent?"NOIR":helmet]||"#171717";
 
-  // Roues
-  c.strokeStyle="#111";
-  c.lineWidth=6;
-  c.beginPath();c.arc(-35,0,17,0,Math.PI*2);c.stroke();
-  c.beginPath();c.arc(40,0,17,0,Math.PI*2);c.stroke();
-  c.strokeStyle="#bbb";c.lineWidth=2;
-  c.beginPath();c.arc(-35,0,11,0,Math.PI*2);c.stroke();
-  c.beginPath();c.arc(40,0,11,0,Math.PI*2);c.stroke();
-
-  // Cadre
-  c.strokeStyle="#d4d4d4";c.lineWidth=5;
+  // Ombre
+  c.fillStyle="rgba(0,0,0,.24)";
   c.beginPath();
-  c.moveTo(-35,0);c.lineTo(-5,-28);c.lineTo(40,0);
-  c.lineTo(0,0);c.lineTo(-35,0);
-  c.stroke();
+  c.ellipse(2,5,66,7,0,0,Math.PI*2);
+  c.fill();
 
-  // Fourche
-  c.strokeStyle="#ddd";c.lineWidth=4;
-  c.beginPath();c.moveTo(22,-30);c.lineTo(40,0);c.stroke();
+  // Roues avec pneus à crampons, jantes et rayons
+  function drawWheel(wx) {
+    c.save();
+    c.translate(wx,-1);
 
-  // Carénage principal
-  c.fillStyle=color;
-  c.beginPath();
-  c.moveTo(-15,-35);c.lineTo(18,-38);c.lineTo(38,-24);
-  c.lineTo(12,-18);c.lineTo(-18,-18);c.closePath();c.fill();
+    c.fillStyle="#101112";
+    c.beginPath();
+    c.arc(0,0,20,0,Math.PI*2);
+    c.fill();
 
-  // Graphisme du kit déco
-  c.fillStyle=decoA;
-  c.beginPath();
-  c.moveTo(-12,-34);c.lineTo(18,-36);c.lineTo(34,-25);
-  c.lineTo(10,-27);c.lineTo(-8,-24);c.closePath();c.fill();
+    c.strokeStyle="#292d2f";
+    c.lineWidth=2.2;
+    for(let i=0;i<24;i++) {
+      const a=i*Math.PI*2/24;
+      c.beginPath();
+      c.moveTo(Math.cos(a)*18.5,Math.sin(a)*18.5);
+      c.lineTo(Math.cos(a)*22,Math.sin(a)*22);
+      c.stroke();
+    }
 
-  c.fillStyle=decoB;
-  c.beginPath();
-  c.moveTo(5,-35);c.lineTo(18,-36);c.lineTo(34,-25);
-  c.lineTo(14,-28);c.closePath();c.fill();
+    c.strokeStyle="#555d60";
+    c.lineWidth=1.5;
+    c.beginPath();
+    c.arc(0,0,16.5,0,Math.PI*2);
+    c.stroke();
 
-  c.strokeStyle=decoA;
-  c.lineWidth=3;
-  c.beginPath();c.moveTo(-23,-24);c.lineTo(-35,-29);c.stroke();
+    c.fillStyle="#b7c0c3";
+    c.beginPath();
+    c.arc(0,0,12.5,0,Math.PI*2);
+    c.fill();
 
-  // Plaque latérale
-  c.fillStyle=decoB;
-  c.beginPath();
-  c.moveTo(-35,-29);c.lineTo(-10,-39);c.lineTo(-15,-20);c.lineTo(-35,-18);c.fill();
+    c.strokeStyle="#697579";
+    c.lineWidth=.9;
+    for(let i=0;i<10;i++) {
+      const a=i*Math.PI*2/10;
+      c.beginPath();
+      c.moveTo(0,0);
+      c.lineTo(Math.cos(a)*11,Math.sin(a)*11);
+      c.stroke();
+    }
 
-  // Selle et guidon
-  c.fillStyle="#171717";
-  c.fillRect(-18,-43,35,7);
-  c.strokeStyle="#171717";c.lineWidth=4;
-  c.beginPath();c.moveTo(20,-38);c.lineTo(37,-48);c.stroke();
+    c.fillStyle="#4b5559";
+    c.beginPath();
+    c.arc(0,0,4.2,0,Math.PI*2);
+    c.fill();
 
-  // Numéro
-  c.fillStyle="#fff";
-  c.fillRect(-8,-34,19,13);
-  c.fillStyle="#111";
-  c.font="bold 10px Arial";
-  c.textAlign="center";
-  c.fillText(String(number),1,-24);
-
-  // Pilote
-  c.strokeStyle=COLORS[suit]||"#111";
-  c.lineWidth=12;
-  c.lineCap="round";
-  c.beginPath();c.moveTo(-5,-42);c.lineTo(0,-68);c.lineTo(25,-48);c.stroke();
-
-  // Bras
-  c.strokeStyle=COLORS[suit]||"#111";
-  c.lineWidth=7;
-  c.beginPath();c.moveTo(0,-65);c.lineTo(30,-48);c.stroke();
-
-  // Jambes
-  c.strokeStyle=COLORS[isOpponent?"NOIR":bike.boots]||"#111";
-  c.lineWidth=8;
-  c.beginPath();c.moveTo(-5,-43);c.lineTo(-20,-17);c.stroke();
-  c.beginPath();c.moveTo(4,-43);c.lineTo(20,-16);c.stroke();
-
-  // Casque
-  c.fillStyle=COLORS[helmet]||"#111";
-  c.beginPath();c.arc(-1,-76,14,0,Math.PI*2);c.fill();
-  c.fillStyle="#222";
-  c.fillRect(4,-77,14,5);
-
-  // Leatt Brace
-  if(!isOpponent&&bike.leatt) {
-    c.strokeStyle="#eee";
-    c.lineWidth=4;
-    c.beginPath();c.arc(-2,-62,9,0,Math.PI);c.stroke();
+    c.fillStyle="#dce1e2";
+    c.beginPath();
+    c.arc(0,0,2,0,Math.PI*2);
+    c.fill();
+    c.restore();
   }
 
+  drawWheel(-39);
+  drawWheel(42);
+
+  // Bras oscillant
+  c.strokeStyle="#aab3b6";
+  c.lineWidth=5;
+  c.lineCap="round";
+  c.beginPath();
+  c.moveTo(-39,-1);
+  c.lineTo(-8,-27);
+  c.lineTo(42,-1);
+  c.stroke();
+
+  // Chaîne et couronne
+  c.strokeStyle="#b6bec1";
+  c.lineWidth=2;
+  c.beginPath();
+  c.arc(-25,-8,8,0,Math.PI*2);
+  c.stroke();
+
+  c.strokeStyle="#d4d8d9";
+  c.beginPath();
+  c.moveTo(-25,-16);
+  c.lineTo(8,-27);
+  c.lineTo(14,-15);
+  c.lineTo(-25,0);
+  c.stroke();
+
+  // Cadre
+  c.strokeStyle="#d1d6d8";
+  c.lineWidth=4;
+  c.beginPath();
+  c.moveTo(-39,-1);
+  c.lineTo(-9,-34);
+  c.lineTo(22,-29);
+  c.lineTo(42,-1);
+  c.moveTo(-9,-34);
+  c.lineTo(4,-5);
+  c.lineTo(42,-1);
+  c.moveTo(4,-5);
+  c.lineTo(-25,-8);
+  c.stroke();
+
+  // Amortisseur
+  c.strokeStyle="#f1f1f1";
+  c.lineWidth=4;
+  c.beginPath();
+  c.moveTo(-17,-31);
+  c.lineTo(-7,-8);
+  c.stroke();
+
+  c.strokeStyle="#e5a52b";
+  c.lineWidth=1.8;
+  for(let i=0;i<5;i++) {
+    c.beginPath();
+    c.moveTo(-16+i*1.6,-29+i*3.2);
+    c.lineTo(-11+i*1.6,-30+i*3.2);
+    c.stroke();
+  }
+
+  // Moteur
+  c.fillStyle="#5c666a";
+  c.beginPath();
+  c.moveTo(-8,-27);
+  c.lineTo(18,-27);
+  c.lineTo(23,-10);
+  c.lineTo(12,-4);
+  c.lineTo(-5,-8);
+  c.closePath();
+  c.fill();
+
+  c.fillStyle="#343b3e";
+  c.beginPath();
+  c.ellipse(8,-15,10,9,-.15,0,Math.PI*2);
+  c.fill();
+
+  c.strokeStyle="#9aa3a6";
+  c.lineWidth=1.3;
+  for(let i=0;i<5;i++) {
+    c.beginPath();
+    c.moveTo(-2,-24+i*3.5);
+    c.lineTo(10,-24+i*3.5);
+    c.stroke();
+  }
+
+  // Échappement
+  c.strokeStyle="#aeb7ba";
+  c.lineWidth=4;
+  c.beginPath();
+  c.moveTo(-6,-27);
+  c.quadraticCurveTo(-15,-39,-25,-35);
+  c.stroke();
+
+  c.fillStyle="#697378";
+  c.beginPath();
+  c.roundRect(-33,-39,19,6,2);
+  c.fill();
+
+  // Fourche
+  c.strokeStyle="#d7dddf";
+  c.lineWidth=5;
+  c.beginPath();
+  c.moveTo(23,-36);
+  c.lineTo(42,-1);
+  c.stroke();
+
+  // Garde-boue arrière
+  c.fillStyle=decoA;
+  c.beginPath();
+  c.moveTo(-43,-30);
+  c.quadraticCurveTo(-24,-43,-5,-38);
+  c.lineTo(-8,-33);
+  c.quadraticCurveTo(-27,-36,-40,-24);
+  c.closePath();
+  c.fill();
+
+  // Selle
+  c.fillStyle="#17191a";
+  c.beginPath();
+  c.moveTo(-21,-47);
+  c.lineTo(12,-47);
+  c.lineTo(21,-40);
+  c.lineTo(-17,-39);
+  c.closePath();
+  c.fill();
+
+  // Réservoir
+  c.fillStyle=color;
+  c.beginPath();
+  c.moveTo(-12,-44);
+  c.lineTo(9,-49);
+  c.lineTo(29,-43);
+  c.lineTo(24,-29);
+  c.lineTo(7,-27);
+  c.lineTo(-13,-34);
+  c.closePath();
+  c.fill();
+
+  // Kit déco
+  c.fillStyle=decoA;
+  c.beginPath();
+  c.moveTo(-8,-43);
+  c.lineTo(9,-47);
+  c.lineTo(26,-42);
+  c.lineTo(18,-36);
+  c.lineTo(1,-36);
+  c.closePath();
+  c.fill();
+
+  c.fillStyle=decoB;
+  c.beginPath();
+  c.moveTo(10,-46);
+  c.lineTo(27,-42);
+  c.lineTo(23,-34);
+  c.lineTo(12,-36);
+  c.closePath();
+  c.fill();
+
+  // Carénage latéral
+  c.fillStyle=color;
+  c.beginPath();
+  c.moveTo(-14,-36);
+  c.lineTo(10,-34);
+  c.lineTo(25,-25);
+  c.lineTo(13,-17);
+  c.lineTo(-13,-21);
+  c.lineTo(-25,-29);
+  c.closePath();
+  c.fill();
+
+  c.fillStyle=decoA;
+  c.beginPath();
+  c.moveTo(-17,-33);
+  c.lineTo(4,-32);
+  c.lineTo(18,-25);
+  c.lineTo(3,-25);
+  c.lineTo(-13,-27);
+  c.closePath();
+  c.fill();
+
+  c.fillStyle=decoB;
+  c.beginPath();
+  c.moveTo(3,-32);
+  c.lineTo(20,-25);
+  c.lineTo(12,-19);
+  c.lineTo(-1,-24);
+  c.closePath();
+  c.fill();
+
+  // Plaque numéro
+  c.fillStyle="#f2f2f2";
+  c.beginPath();
+  c.moveTo(-34,-37);
+  c.lineTo(-17,-43);
+  c.lineTo(-14,-25);
+  c.lineTo(-31,-22);
+  c.closePath();
+  c.fill();
+
+  c.fillStyle="#151515";
+  c.font="bold 9px Arial";
+  c.textAlign="center";
+  c.textBaseline="middle";
+  c.fillText(String(number),-24,-32);
+
+  // Garde-boue avant
+  c.fillStyle=decoA;
+  c.beginPath();
+  c.moveTo(26,-39);
+  c.quadraticCurveTo(43,-48,55,-39);
+  c.lineTo(52,-34);
+  c.quadraticCurveTo(41,-40,29,-33);
+  c.closePath();
+  c.fill();
+
+  // Guidon
+  c.strokeStyle="#25292b";
+  c.lineWidth=3;
+  c.beginPath();
+  c.moveTo(21,-48);
+  c.lineTo(35,-55);
+  c.lineTo(43,-53);
+  c.stroke();
+
+  // Repose-pied
+  c.fillStyle="#b5bdc0";
+  c.fillRect(-2,-8,10,3);
+
+    // ==========================================
+  // PILOTE AMÉLIORÉ - MX RACING
+  // ==========================================
+
+  const riderTime = typeof raceAnimation !== "undefined" ? raceAnimation : 0;
+  const airborne = !isOpponent && bike && bike.onGround === false;
+
+  const riderBob = airborne
+    ? -4
+    : Math.sin(riderTime * 10) * 1.2;
+
+  const riderLean = airborne
+    ? -0.10
+    : Math.sin(riderTime * 5) * 0.025;
+
+  c.save();
+  c.translate(0, riderBob);
+  c.rotate(riderLean);
+
+  // Jambes
+  c.strokeStyle = bootColor;
+  c.lineWidth = 8;
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(-8, -42);
+  c.lineTo(-19, -23);
+  c.lineTo(-12, -13);
+  c.moveTo(5, -42);
+  c.lineTo(18, -23);
+  c.lineTo(27, -15);
+  c.stroke();
+
+  // Détails des bottes
+  c.strokeStyle = "#222";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(-22, -21);
+  c.lineTo(-15, -18);
+  c.moveTo(17, -22);
+  c.lineTo(23, -19);
+  c.stroke();
+
+  // Corps et combinaison
+  c.fillStyle = riderColor;
+  c.beginPath();
+  c.moveTo(-13, -69);
+  c.lineTo(5, -73);
+  c.lineTo(21, -58);
+  c.lineTo(15, -42);
+  c.lineTo(-7, -40);
+  c.lineTo(-20, -55);
+  c.closePath();
+  c.fill();
+
+  // Protection thoracique
+  c.fillStyle = "#292929";
+  c.beginPath();
+  c.moveTo(-9, -66);
+  c.lineTo(5, -68);
+  c.lineTo(15, -56);
+  c.lineTo(9, -45);
+  c.lineTo(-6, -47);
+  c.closePath();
+  c.fill();
+
+  // Détails de la protection
+  c.strokeStyle = "#777";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(-5, -64);
+  c.lineTo(7, -63);
+  c.moveTo(-7, -55);
+  c.lineTo(10, -54);
+  c.stroke();
+
+  // Bras
+  c.strokeStyle = riderColor;
+  c.lineWidth = 8;
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(2, -64);
+  c.lineTo(22, -54);
+  c.lineTo(37, -55);
+  c.stroke();
+
+  // Gants
+  c.fillStyle = decoB;
+  c.beginPath();
+  c.arc(38, -55, 5, 0, Math.PI * 2);
+  c.fill();
+
+  // Casque
+  c.fillStyle = helmetColor;
+  c.beginPath();
+  c.ellipse(-10, -79, 14, 15, -0.12, 0, Math.PI * 2);
+  c.fill();
+
+  // Contour du casque
+  c.strokeStyle = "#111";
+  c.lineWidth = 2;
+  c.stroke();
+
+  // Détails du casque
+  c.fillStyle = decoA;
+  c.beginPath();
+  c.moveTo(-20, -84);
+  c.lineTo(-8, -94);
+  c.lineTo(1, -88);
+  c.lineTo(-7, -85);
+  c.closePath();
+  c.fill();
+
+  // Lunettes
+  c.fillStyle = isOpponent
+    ? "#222"
+    : (COLORS[bike.goggles] || "#222");
+
+  c.beginPath();
+  c.moveTo(-4, -82);
+  c.lineTo(6, -79);
+  c.lineTo(4, -73);
+  c.lineTo(-7, -76);
+  c.closePath();
+  c.fill();
+
+  // Protection cervicale
+  if (!isOpponent && bike.leatt) {
+    c.strokeStyle = "#e8e8e8";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.arc(-3, -65, 8, 0.1, Math.PI - 0.1);
+    c.stroke();
+  }
+
+  c.restore();
+
+  // Fin du dessin du pilote
   c.restore();
 }
 
 function drawOpponents() {
-  opponents.forEach(op=>{
-    const x=op.distance-cameraX;
-    if(x < -100||x>W+100)return;
-    const y=groundHeight(op.distance)-25;
-    drawBikeShape(ctx,x,y,.85,op.color,Math.floor(op.distance)%99+1,"NOIR","NOIR",0,true,"deco-free");
+  opponents.forEach(op => {
+
+    const x = op.distance - cameraX;
+
+    if (x < -100 || x > W + 100) return;
+
+    drawBikeShape(
+      ctx,
+      x,
+      op.y,
+      0.85,
+      op.color,
+      Math.floor(op.distance) % 99 + 1,
+      "NOIR",
+      "NOIR",
+      op.angle,
+      true,
+      "deco-free"
+    );
   });
 }
 
 function drawPlayer() {
-  const x=bike.x-cameraX;
-  drawBikeShape(ctx,x,bike.y,1,bike.color,bike.number,bike.suit,bike.helmet,bike.angle,false,bike.deco);
+  const x = bike.x - cameraX;
+
+  // Inclinaison du pilote dans les virages
+  let riderAngle = bike.angle;
+
+  // Animation en fonction du terrain
+  if (bike.onGround === false) {
+    riderAngle += Math.sin(raceAnimation * 8) * 0.06;
+  } else {
+    riderAngle += Math.sin(raceAnimation * 10) * 0.025;
+  }
+
+  drawBikeShape(
+    ctx,
+    x,
+    bike.y,
+    1,
+    bike.color,
+    bike.number,
+    bike.suit,
+    bike.helmet,
+    riderAngle,
+    false,
+    bike.deco
+  );
 }
 
 function drawDust(dt) {
